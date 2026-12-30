@@ -1,0 +1,101 @@
+// 공식 Minecraft Launcher와 만나는 곳. Forge를 설치하고, 설치 구성(프로필) 하나를 적고, Launcher를 켠다.
+// 계정 파일(launcher_accounts, launcher_msa_credentials)은 열지 않는다
+const fs = require('fs'), path = require('path'), { spawn, execFile } = require('child_process');
+const { Problem, text, download, readJson, write } = require('./tools');
+
+const STORE = 'Microsoft.4297127D64EC6_8wekyb3d8bbwe';
+const PROFILES = ['launcher_profiles.json', 'launcher_profiles_microsoft_store.json'];
+
+/** 켜는 방법. Microsoft Store의 것을 먼저 쓴다. */
+function program(env = process.env) {
+  if (env.FRESNEL_OFFICIAL) return [env.FRESNEL_OFFICIAL, []];   // 시험할 때 진짜 Launcher를 켜지 않게 한다
+  if (fs.existsSync(path.join(env.LOCALAPPDATA || '', 'Packages', STORE))) return ['explorer.exe', [`shell:AppsFolder\\${STORE}!Minecraft`]];
+  for (const dir of [env['ProgramFiles(x86)'], env.ProgramFiles]) {
+    const exe = path.join(dir || 'C:/', 'Minecraft Launcher/MinecraftLauncher.exe');
+    if (fs.existsSync(exe)) return [exe, []];
+  }
+  return null;
+}
+
+const books = minecraft => PROFILES.map(name => path.join(minecraft, name)).filter(file => fs.existsSync(file));
+
+/** 켤 수 있는지. 공식 Launcher를 한 번도 켜지 않았으면 프로필을 적을 파일이 없다. */
+function look(minecraft, env) {
+  if (!program(env)) return 'launcher';
+  return books(minecraft).length ? '' : 'first';
+}
+
+const running = () => new Promise(yes => execFile('tasklist', ['/fo', 'csv', '/nh'], { windowsHide: true, maxBuffer: 1 << 22 }, (e, out) => yes(!e && /^"(Minecraft|MinecraftLauncher)\.exe"/im.test(out))));
+
+// ---- Forge
+
+const forgeId = (minecraft, forge) => `${minecraft}-forge-${forge}`;
+function hasForge(at, minecraft, forge) {
+  const id = forgeId(minecraft, forge), name = `${minecraft}-${forge}`;
+  return [`versions/${id}/${id}.json`, `libraries/net/minecraftforge/forge/${name}/forge-${name}-client.jar`].every(file => fs.existsSync(path.join(at, file)));
+}
+
+/** Forge의 공식 설치 파일을 받아 그대로 실행한다. 설치 파일이 더하는 프로필은 되돌려, 우리 것 하나만 남긴다. */
+async function installForge({ at, minecraft, forge, address, home, java, signal, on = () => {}, log = () => {} }) {
+  const name = `${minecraft}-${forge}`, url = `${address}${name}/forge-${name}-installer.jar`, jar = path.join(home, `forge-${name}-installer.jar`);
+  const sha1 = (await text(url + '.sha1', { signal })).trim().slice(0, 40);
+  await download(url, jar, { sha1 }, { signal });
+  on(.1);
+  const before = books(at).map(file => [file, fs.readFileSync(file)]);
+  try {
+    await new Promise((yes, no) => {
+      const run = spawn(java, ['-jar', jar, '--installClient', at], { windowsHide: true, cwd: home });
+      let lines = 0, tail = '';
+      const stop = () => run.kill();
+      signal?.addEventListener('abort', stop);
+      for (const stream of [run.stdout, run.stderr]) stream.setEncoding('utf8').on('data', some => {
+        tail = (tail + some).slice(-2000);
+        lines += some.split('\n').length - 1;
+        on(.1 + .9 * (1 - Math.exp(-lines / 150)));   // 설치 파일은 얼마나 남았는지 알려 주지 않는다
+      });
+      run.on('error', e => no(new Problem('java', e.message)));
+      run.on('close', code => {
+        signal?.removeEventListener('abort', stop);
+        if (signal?.aborted) no(new Problem('stopped'));
+        else if (code != 0 || !hasForge(at, minecraft, forge)) { log(tail); no(new Problem('forge', 'installer ' + code)); } else yes();
+      });
+    });
+  } finally {
+    for (const [file, bytes] of before) if (!fs.readFileSync(file).equals(bytes)) write(file, bytes);
+  }
+  fs.rmSync(jar, { force: true });
+  on(1);
+}
+
+// ---- 설치 구성
+
+// 공식 Launcher가 스스로 넣는 값과 같고, 메모리만 다르다
+const args = mem => `-Xmx${mem}G -XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M`;
+
+/** 우리 구성 하나만 더하거나 고친다. 다른 구성과 설정은 그대로 두고, 처음 고칠 때 원본을 남긴다. */
+function profile(at, key, want, now = new Date()) {
+  let changed = false;
+  for (const file of books(at)) {
+    const book = readJson(file);
+    if (!book || typeof book.profiles != 'object') throw new Problem('profile', path.basename(file));
+    const old = book.profiles[key], next = { created: now.toISOString(), type: 'custom', ...old, ...want };
+    const same = old && Object.keys(want).every(k => old[k] === want[k]);
+    if (same && Object.values(book.profiles).every(p => p == old || !(p.lastUsed > old.lastUsed))) continue;
+    changed ||= !same;
+    book.profiles[key] = { ...next, lastUsed: now.toISOString() };   // 가장 나중에 쓴 구성이 Launcher에서 먼저 골라진다
+    const keep = file + '.fresnel-backup';
+    if (!fs.existsSync(keep)) fs.copyFileSync(file, keep);
+    write(file, JSON.stringify(book, null, 2));
+  }
+  return changed;
+}
+
+/** 지금 적힌 구성이 우리가 바라는 것과 같은지. 다르고 Launcher가 켜져 있으면, 적어도 Launcher가 읽지 않는다. */
+const ready = (at, key, want) => books(at).every(file => { const old = readJson(file)?.profiles?.[key]; return old && Object.keys(want).every(k => old[k] === want[k]); });
+
+function start(env) {
+  const [exe, more] = program(env);
+  spawn(exe, more, { detached: true, stdio: 'ignore' }).unref();
+}
+
+module.exports = { program, look, running, forgeId, hasForge, installForge, args, profile, ready, start };

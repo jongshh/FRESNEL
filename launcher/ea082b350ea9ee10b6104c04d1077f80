@@ -1,0 +1,60 @@
+// 게임 서버의 상태. 서버 목록에 나오는 것과 같은 물음이고, 접속하는 것이 아니다
+const net = require('net'), dns = require('dns').promises;
+
+const number = n => { const out = []; do { let b = n & 127; n >>>= 7; out.push(n ? b | 128 : b); } while (n); return Buffer.from(out); };
+const string = s => { const b = Buffer.from(s); return Buffer.concat([number(b.length), b]); };
+const packet = (id, ...body) => { const all = Buffer.concat([number(id), ...body]); return Buffer.concat([number(all.length), all]); };
+function readNumber(b, at) {
+  let n = 0;
+  for (let i = 0; i < 5; i++) { if (at + i >= b.length) return null; n |= (b[at + i] & 127) << 7 * i; if (!(b[at + i] & 128)) return [n >>> 0, at + i + 1]; }
+  throw Error('bad number');
+}
+
+async function where(address) {
+  const [, host, port] = /^(.+?)(?::(\d+))?$/.exec(address.trim());
+  if (port) return [host, +port];
+  try { const [one] = await dns.resolveSrv('_minecraft._tcp.' + host); if (one) return [one.name, one.port]; } catch { /* 없는 것이 보통이다 */ }
+  return [host, 25565];
+}
+
+/** {online, players, max, ping, mode, running}. 우리 서버가 아니면 mode가 없다. 답이 없으면 null. */
+async function ping(address, ms = 6000) {
+  const [host, port] = await where(address), from = Date.now();
+  const raw = await new Promise(yes => {
+    const line = net.connect({ host, port }), end = said => { line.destroy(); clearTimeout(clock); yes(said); }, clock = setTimeout(() => end(null), ms);
+    let got = Buffer.alloc(0);
+    line.on('error', () => end(null)).on('close', () => end(null));
+    line.on('connect', () => {
+      const to = Buffer.alloc(2);
+      to.writeUInt16BE(port);
+      line.write(Buffer.concat([packet(0, number(763), string(host), to, number(1)), packet(0)]));   // 763은 1.20.1
+    });
+    line.on('data', some => {
+      got = Buffer.concat([got, some]);
+      if (got.length > 1 << 21) return end(null);
+      try {
+        const all = readNumber(got, 0);
+        if (!all || got.length < all[1] + all[0]) return;
+        const id = readNumber(got, all[1]), size = readNumber(got, id[1]);
+        end(got.subarray(size[1], size[1] + size[0]).toString());
+      } catch { end(null); }
+    });
+  });
+  if (!raw) return null;
+  try {
+    const said = JSON.parse(raw), out = { players: said.players?.online ?? 0, max: said.players?.max ?? 0, ping: Date.now() - from };
+    const mark = find(said.description);
+    if (mark) { const ours = JSON.parse(mark); out.mode = String(ours.mode); out.running = !!ours.running; }
+    return out;
+  } catch { return null; }
+}
+
+/** 우리 모드가 소개 글에 끼워 넣은 것 (island의 lobby/StatusInfo.java) */
+function find(part) {
+  if (!part || typeof part != 'object') return '';
+  if (Array.isArray(part)) return part.map(find).find(Boolean) || '';
+  if (typeof part.insertion == 'string' && part.insertion.startsWith('efisland:')) return part.insertion.slice(9);
+  return find(part.extra);
+}
+
+module.exports = { ping };

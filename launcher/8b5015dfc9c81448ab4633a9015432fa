@@ -1,0 +1,29 @@
+// 문제 기록. 이름, 주소, 대화처럼 누구인지 알 수 있는 것은 지우고 모은다
+const fs = require('fs'), path = require('path'), os = require('os');
+const { read } = require('./tools');
+
+function clean(text, names = []) {
+  const who = new Set(names.filter(name => name && name.length > 2));
+  for (const [, name] of text.matchAll(/Setting user: (\S+)|--username[ ,]+(\S+)/g)) if (name) who.add(name);
+  let out = text.split(/\r?\n/).filter(line => !/\[CHAT\]|accessToken|Session ID|--uuid|--xuid|--clientId/i.test(line)).join('\n');
+  out = out.replace(/([A-Z]:[\\/]+Users[\\/]+)[^\\/\r\n]+/gi, '$1(이름)');
+  for (const name of who) out = out.replaceAll(name, '(이름)');
+  return out.replace(/\b[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\b/gi, '(번호)')
+    .replace(/\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(?:\d{1,3}\.){3}\d{1,3}(:\d+)?\b/g, '(주소)')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '(메일)');
+}
+
+function collect({ home, version, settings, games }) {
+  const { name, ...rest } = settings, parts = [`FRESNEL ${version}\n${os.version()} ${os.release()}\n${os.cpus()[0]?.model}, ${Math.round(os.totalmem() / 2 ** 30)}GB\n${JSON.stringify(rest)}`];
+  const add = (title, file, most = 300000) => { const text = read(file); if (text) parts.push(`======== ${title}\n${text.slice(-most)}`); };
+  add('런처', path.join(home, 'fresnel.log'));
+  for (const [key, root] of games) {
+    add(key + ' 업데이트', path.join(root, 'pack-update/update.log'));
+    add(key + ' 게임', path.join(root, 'logs/latest.log'));
+    const crash = path.join(root, 'crash-reports'), last = fs.existsSync(crash) ? fs.readdirSync(crash).sort().at(-1) : '';
+    if (last) add(key + ' 멈춤', path.join(crash, last));
+  }
+  return clean(parts.join('\n\n'), [name, os.userInfo().username]);
+}
+
+module.exports = { clean, collect };

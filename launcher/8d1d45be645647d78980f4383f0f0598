@@ -1,0 +1,26 @@
+// 껍데기. 받아 둔 새 런처가 있으면 그것을, 없으면 함께 들어 있는 것을 켠다. 이 파일은 런처 파일을 새로 줄 때만 바뀐다
+const { app } = require('electron'), fs = require('fs'), path = require('path');
+const { newer } = require('./core/self');
+
+const home = process.env.FRESNEL_HOME || path.join(app.getPath('appData'), 'FRESNEL');
+app.setPath('userData', path.join(home, 'window'));
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  const base = path.join(home, 'app'), read = name => { try { return fs.readFileSync(path.join(base, name), 'utf8').trim(); } catch { return ''; } };
+  const version = read('current.txt'), dir = path.join(base, version);
+  let use = __dirname;
+  if (/^\d+\.\d+\.\d+$/.test(version) && newer(version, require('./package.json').version) && fs.existsSync(path.join(dir, 'main.js')) && read('bad.txt') != version) {
+    // 새 런처가 두 번 이어서 화면을 띄우지 못하면 버리고, 들어 있던 것으로 돌아간다
+    const [last, times] = read('trying.txt').split(' '), tried = last == version ? +times : 0;
+    if (tried >= 2) fs.writeFileSync(path.join(base, 'bad.txt'), version);
+    else { fs.writeFileSync(path.join(base, 'trying.txt'), `${version} ${tried + 1}`); use = dir; }
+  }
+  const ready = () => fs.rmSync(path.join(base, 'trying.txt'), { force: true });
+  const start = async dir => require(path.join(dir, 'main.js')).start({ home, ready });
+  start(use).catch(e => {
+    if (use == __dirname) throw e;
+    fs.writeFileSync(path.join(base, 'bad.txt'), version);
+    app.relaunch();
+    app.exit();
+  });
+}

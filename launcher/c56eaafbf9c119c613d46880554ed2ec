@@ -1,0 +1,6 @@
+// 화면이 부를 수 있는 것은 이 하나뿐이다. 이름은 main.js의 can에서 찾는다
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('fresnel', {
+  do: (name, ...more) => ipcRenderer.invoke('do', name, ...more),
+  on: heard => { ipcRenderer.on('tell', (_, name, data) => heard(name, data)); },
+});

@@ -1,0 +1,223 @@
+// 단말기가 하는 일의 순서. 창(Electron)을 모르므로 Node만으로도 시험할 수 있다 (tools/test-launcher.mjs)
+const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
+const { Problem, read, readJson, write } = require('./tools');
+const pack = require('./pack'), javas = require('./java'), official = require('./official'), graphics = require('./graphics'), report = require('./report'), server = require('./server'), self = require('./self');
+
+const FORGE_WEIGHT = 90e6;   // 진행을 하나로 보이려고, Forge 설치를 받는 양으로 친 것
+const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+class Fresnel {
+  /** home 자료 폴더, app 이 버전의 파일이 있는 폴더, minecraft 공식 Launcher의 폴더, tell(이름, 내용) 화면에 알림 */
+  constructor({ home, app, minecraft, env = process.env, tell = () => {}, start = official.start, running = official.running }) {
+    Object.assign(this, { home, app, minecraft, env, tell, start, running });
+    this.version = readJson(path.join(app, 'package.json')).version;
+    this.content = readJson(env.FRESNEL_CONTENT || path.join(app, 'content.json'));
+    this.terms = read(path.join(app, 'terms.md')) || read(path.join(app, '../../pack/public/LICENSE.md'));
+    const pc = this.pc = Math.round(os.totalmem() / 2 ** 30), gfx = pc >= 15 ? 1 : 0;
+    this.settings = { name: '', issued: '', agreed: '', terms: '', gfx, mem: pc >= 15 ? 8 : pc >= 11 ? 6 : 4, auto: true, calm: false, music: true, theme: 0, place: path.join(home, 'games'), applied: {}, checked: {}, ...readJson(path.join(home, 'settings.json')) };
+    this.history = readJson(path.join(home, 'history.json'), []);
+    this.jobs = Object.fromEntries(Object.keys(this.content.games).map(key => [key, { ver: '', next: '', size: 0, forge: '' }]));
+    this.servers = {};
+    this.line = null;   // 업데이트 서버와 이어지는지. 아직 모르면 null
+    this.ready = '';    // 다시 켜면 바뀌는 런처의 버전
+    this.busy = null;
+    for (const key in this.jobs) this.jobs[key].ver = pack.installed(this.root(key)).version;
+  }
+
+  root(key) { return path.join(this.settings.place, key); }
+  log(text) {
+    const file = path.join(this.home, 'fresnel.log');
+    try {
+      fs.mkdirSync(this.home, { recursive: true });
+      if (fs.existsSync(file) && fs.statSync(file).size > 2e6) fs.renameSync(file, file + '.old');
+      fs.appendFileSync(file, `${new Date().toISOString()} ${text}\n`);
+    } catch { /* 기록을 못 남겨도 할 일은 한다 */ }
+  }
+  save() { write(path.join(this.home, 'settings.json'), JSON.stringify(this.settings, null, 1)); }
+  note(job, what, version) {
+    this.history = [{ at: new Date().toISOString(), job, what, version }, ...this.history].slice(0, 300);
+    write(path.join(this.home, 'history.json'), JSON.stringify(this.history));
+  }
+  sum() { return crypto.createHash('sha256').update(this.terms).digest('hex').slice(0, 16); }
+
+  state() {
+    const { applied, terms, ...settings } = this.settings;
+    return { version: this.version, ...settings, agreed: terms == this.sum() ? settings.agreed : '', pc: this.pc, jobs: this.jobs, servers: this.servers, line: this.line, ready: this.ready,
+      official: official.look(this.minecraft, this.env), history: this.history, busy: this.busy && { job: this.busy.job, kind: this.busy.kind } };
+  }
+  changed() { this.tell('state', this.state()); }
+
+  // ---- 화면에서 고르는 것
+
+  rename(name) {
+    this.settings.name = String(name).replace(/[\x00-\x1f<>&"]/g, '').trim().slice(0, 16) || this.settings.name;
+    this.settings.issued ||= today();
+    this.save();
+    this.changed();
+  }
+  accept() { Object.assign(this.settings, { agreed: today(), terms: this.sum() }); this.save(); this.changed(); }
+  set(name, value) {
+    const rules = { gfx: v => graphics.PRESETS[v], mem: v => Number.isInteger(v) && v >= 2 && v <= 32, theme: v => Number.isInteger(v) && v >= 0 && v < 4, auto: v => typeof v == 'boolean', calm: v => typeof v == 'boolean', music: v => typeof v == 'boolean' };
+    if (!Object.hasOwn(rules, name) || !rules[name](value)) return;
+    this.settings[name] = value;
+    if (name == 'gfx') this.settings.mem = Math.min(graphics.PRESETS[value].mem, Math.max(4, this.pc - 4));
+    this.save();
+    this.changed();
+  }
+
+  // ---- 살피기
+
+  async check(key) {
+    const game = this.content.games[key], job = this.jobs[key];
+    try {
+      const found = await pack.check(this.root(key), game.list);
+      job.ver = pack.installed(this.root(key)).version;
+      job.next = found.fresh ? found.version : '';
+      job.size = found.bytes;
+      job.forge = found.forge;
+      this.line = true;
+      return found;
+    } catch (e) {
+      this.log(`check ${key}: ${e.message}`);
+      this.line = false;
+      throw e;
+    } finally { this.changed(); }
+  }
+  async look() {
+    if (this.busy) return;
+    if (this.settings.auto || !this.jobs.island?.ver) await Promise.all(Object.keys(this.jobs).map(key => this.check(key).catch(() => {})));
+  }
+  async renew() {
+    try {
+      const got = await self.update({ home: this.home, now: this.app, version: this.version, address: this.content.launcher });
+      if (got && got != this.ready) { this.ready = got; this.log('launcher ' + got); this.changed(); }
+    } catch (e) { this.log('launcher: ' + e.message); }
+  }
+  async ping() {
+    const before = JSON.stringify(this.servers);
+    await Promise.all(Object.entries(this.content.games).map(async ([key, game]) => {
+      // 플레이어가 게임의 설정에서 주소를 바꿨으면 그 주소를 본다
+      const own = /^\s*serverAddress\s*=\s*"([^"]*)"/m.exec(read(path.join(this.root(key), 'config/efisland-client.toml'))), at = own ? own[1].trim() : game.server;
+      this.servers[key] = at ? await server.ping(at).then(one => one || { off: true }) : null;
+    }));
+    if (JSON.stringify(this.servers) != before) this.changed();
+  }
+
+  // ---- 설치, 업데이트, 검사, 접속
+
+  stop() { this.busy?.stop.abort(); }
+
+  /** 받고, Forge를 갖추고, 구성을 적고, play면 공식 Launcher를 켠다. old면 업데이트를 하지 않고 지금 버전으로 켠다. */
+  async run(key, { play = false, verify = false, old = false } = {}) {
+    if (this.busy) return { problem: 'working' };
+    const game = this.content.games[key], root = this.root(key), had = this.jobs[key].ver, stop = new AbortController(), signal = stop.signal;
+    if (!game) return { problem: 'other' };
+    this.busy = { job: key, kind: verify ? 'verify' : had ? 'update' : 'install', stop };
+    this.log(`${this.busy.kind} ${key}${play ? ', then play' : ''}`);
+    try {
+      const wrong = official.look(this.minecraft, this.env);
+      if (wrong) throw new Problem(wrong);
+      const skip = play && had && (old || !this.settings.auto), found = skip ? null : await this.check(key);
+      if (!skip && !found) throw new Problem('net');
+      const kept = readJson(path.join(root, 'pack-update/fresnel.json'), {}), forge = found?.forge || kept.forge, needForge = !official.hasForge(this.minecraft, game.minecraft, forge);
+      const pull = !!found && (found.fresh || verify);
+      let version = had, count = 0;
+      if (pull || needForge) {
+        let java = await javas.find(this.home, this.env);
+        const plan = java ? null : await javas.plan(this.content.java, signal), total = (plan?.bytes || 0) + (pull ? found.bytes : 0) + (needForge ? FORGE_WEIGHT : 0);
+        let base = 0;
+        // 어느 단계든 '한 만큼 / 전체'를 그 단계의 몫으로 바꿔 하나의 진행으로 보인다
+        const show = (phase, share, done, all) => { this.busy.at = { job: key, kind: this.busy.kind, phase, done, all, part: total ? Math.min(1, (base + share * Math.min(1, done / all)) / total) : 0 }; this.tell('progress', this.busy.at); };
+        if (plan) {
+          let done = 0;
+          show('java', plan.bytes, 0, plan.bytes);
+          java = await javas.install(this.home, plan, { signal, on: n => show('java', plan.bytes, done += n, plan.bytes) });
+          base += plan.bytes;
+        }
+        if (pull) {
+          show('files', found.bytes, 0, found.bytes || 1);
+          const out = await pack.update({ java, jar: path.join(this.app, 'engine.jar'), root, first: game.list, verify, signal, on: (done, all) => show('files', found.bytes, done, all || 1), log: text => this.log(text) });
+          version = out.version;
+          count = out.changed;
+          base += found.bytes;
+        }
+        if (needForge) {
+          show('forge', FORGE_WEIGHT, 0, 1);
+          await official.installForge({ at: this.minecraft, minecraft: game.minecraft, forge, address: this.content.forge, home: this.home, java, signal, on: k => show('forge', FORGE_WEIGHT, k, 1), log: text => this.log(text) });
+        }
+        write(path.join(root, 'pack-update/fresnel.json'), JSON.stringify({ forge }));
+      }
+      this.seed(key, root);
+      if (this.settings.applied[key] !== this.settings.gfx) {
+        await graphics.apply(root, this.settings.gfx, { signal });
+        this.settings.applied[key] = this.settings.gfx;
+      }
+      Object.assign(this.jobs[key], { ver: version, ...found && { next: '', size: 0 } });
+      if (verify) this.settings.checked[key] = { at: new Date().toISOString(), changed: count };
+      this.save();
+      if (version != had) this.note(key, had ? 'update' : 'install', version);
+      else if (verify) this.note(key, 'verify', version);
+      const want = { name: game.name, lastVersionId: official.forgeId(game.minecraft, forge), gameDir: root, javaArgs: official.args(this.settings.mem), icon: 'data:image/png;base64,' + fs.readFileSync(path.join(this.app, 'icon.png')).toString('base64') };
+      const open = await this.running(), set = official.ready(this.minecraft, 'fresnel-' + key, want);
+      if (!open) official.profile(this.minecraft, 'fresnel-' + key, want);
+      else if (play && !set) throw new Problem('open');
+      if (play) {
+        this.start(this.env);
+        this.note(key, 'play', version);
+      }
+      return { version, changed: count };
+    } catch (e) {
+      const kind = e.kind || { ENOSPC: 'space', EBUSY: 'busy', EPERM: 'busy', EACCES: 'place' }[e.code] || 'other';
+      this.log(`${kind}: ${e.stack || e.message}`);
+      return { problem: kind, can: !!pack.installed(root).version && !pack.installed(root).half && ['net', 'list', 'space'].includes(kind) };
+    } finally {
+      this.busy = null;
+      this.changed();
+    }
+  }
+
+  /** 먼 풍경처럼 목록에 올리지 않고 런처와 함께 주는 파일. 없을 때만 넣는다. */
+  seed(key, root) {
+    const from = path.join(process.resourcesPath || this.app, 'seed', key);
+    if (fs.existsSync(from)) fs.cpSync(from, root, { recursive: true, force: false, errorOnExist: false });
+  }
+
+  /** 설치 위치를 바꾼다. 우리가 만든 콘텐츠 폴더만 옮긴다. */
+  async move(chosen) {
+    if (this.busy) return { problem: 'working' };
+    const to = /^fresnel$/i.test(path.basename(chosen)) ? chosen : path.join(chosen, 'Fresnel'), from = this.settings.place;
+    if (path.resolve(to) == path.resolve(from) || path.resolve(to).startsWith(path.resolve(from) + path.sep)) return {};
+    this.busy = { job: 'island', kind: 'move', stop: new AbortController() };
+    this.changed();
+    try {
+      fs.mkdirSync(to, { recursive: true });
+      for (const key in this.jobs) {
+        const old = path.join(from, key), next = path.join(to, key);
+        if (!fs.existsSync(old)) continue;
+        if (fs.existsSync(next)) { if (pack.installed(next).version) continue; throw new Problem('place', '이미 다른 파일이 있음'); }
+        try { fs.renameSync(old, next); } catch (e) {
+          if (e.code != 'EXDEV') throw e;
+          const part = next + '.part';
+          await fs.promises.rm(part, { recursive: true, force: true });
+          await fs.promises.cp(old, part, { recursive: true, preserveTimestamps: true });
+          fs.renameSync(part, next);
+          await fs.promises.rm(old, { recursive: true, force: true });
+        }
+      }
+      this.settings.place = to;
+      this.save();
+      for (const key in this.jobs) this.jobs[key].ver = pack.installed(this.root(key)).version;
+      return {};
+    } catch (e) {
+      this.log('move: ' + e.message);
+      return { problem: { EBUSY: 'busy', EPERM: 'busy', ENOSPC: 'space' }[e.code] || 'place' };
+    } finally {
+      this.busy = null;
+      this.changed();
+    }
+  }
+
+  report() { return report.collect({ home: this.home, version: this.version, settings: this.settings, games: Object.keys(this.jobs).map(key => [key, this.root(key)]) }); }
+}
+
+module.exports = { Fresnel, today };
