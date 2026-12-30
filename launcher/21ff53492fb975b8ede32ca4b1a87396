@@ -1,20 +1,20 @@
 // 단말기가 하는 일의 순서. 창(Electron)을 모르므로 Node만으로도 시험할 수 있다 (tools/test-launcher.mjs)
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const { Problem, read, readJson, write } = require('./tools');
-const pack = require('./pack'), javas = require('./java'), official = require('./official'), graphics = require('./graphics'), report = require('./report'), server = require('./server'), self = require('./self'), games = require('./game'), { Account } = require('./account');
+const pack = require('./pack'), javas = require('./java'), official = require('./official'), graphics = require('./graphics'), report = require('./report'), server = require('./server'), self = require('./self'), games = require('./game'), { Hosts } = require('./host'), { Account } = require('./account');
 
 const FORGE_WEIGHT = 90e6;   // 진행을 하나로 보이려고, Forge 설치를 받는 양으로 친 것
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 class Fresnel {
   /** home 자료 폴더, app 이 버전의 파일이 있는 폴더, minecraft 공식 Launcher의 폴더, tell(이름, 내용) 화면에 알림, browse(주소) 브라우저로 열기, seal 계정을 잠그는 것 */
-  constructor({ home, app, minecraft, env = process.env, tell = () => {}, start = official.start, running = official.running, browse, seal, play = games.start }) {
+  constructor({ home, app, minecraft, env = process.env, tell = () => {}, start = official.start, running = official.running, browse, seal, play = games.start, begin }) {
     Object.assign(this, { home, app, minecraft, env, tell, start, running, play });
     this.version = readJson(path.join(app, 'package.json')).version;
     this.content = readJson(env.FRESNEL_CONTENT || path.join(app, 'content.json'));
     this.terms = read(path.join(app, 'terms.md')) || read(path.join(app, '../../pack/public/LICENSE.md'));
     const pc = this.pc = Math.round(os.totalmem() / 2 ** 30), gfx = pc >= 15 ? 1 : 0;
-    this.settings = { name: '', issued: '', agreed: '', terms: '', gfx, mem: pc >= 15 ? 8 : pc >= 11 ? 6 : 4, auto: true, calm: false, music: true, theme: 0, place: path.join(home, 'games'), applied: {}, checked: {}, ...readJson(path.join(home, 'settings.json')) };
+    this.settings = { name: '', issued: '', agreed: '', terms: '', gfx, mem: pc >= 15 ? 8 : pc >= 11 ? 6 : 4, auto: true, calm: false, music: true, theme: 0, place: path.join(home, 'games'), applied: {}, checked: {}, hosts: {}, ...readJson(path.join(home, 'settings.json')) };
     this.history = readJson(path.join(home, 'history.json'), []);
     this.jobs = Object.fromEntries(Object.keys(this.content.games).map(key => [key, { ver: '', next: '', size: 0, forge: '' }]));
     this.servers = {};
@@ -23,6 +23,7 @@ class Fresnel {
     this.busy = null;
     this.playing = '';  // 우리가 바로 켠 게임이 아직 켜져 있으면 그 이름
     this.account = new Account({ file: path.join(home, 'account.bin'), where: this.content.microsoft, seal, browse, page: ok => this.page(ok) });
+    this.hosts = new Hosts({ kept: this.settings.hosts, games: this.content.games, file: path.join(home, 'server-key.bin'), seal, begin, env, log: text => this.log(text) });
     if (this.account.me) this.settings.name = this.account.me.name;
     for (const key in this.jobs) this.jobs[key].ver = pack.installed(this.root(key)).version;
   }
@@ -44,9 +45,9 @@ class Fresnel {
   sum() { return crypto.createHash('sha256').update(this.terms).digest('hex').slice(0, 16); }
 
   state() {
-    const { applied, terms, ...settings } = this.settings;
+    const { applied, terms, hosts, ...settings } = this.settings;
     return { version: this.version, ...settings, agreed: terms == this.sum() ? settings.agreed : '', pc: this.pc, jobs: this.jobs, servers: this.servers, line: this.line, ready: this.ready,
-      microsoft: this.account.can, account: this.account.me?.name || '', playing: this.playing, official: official.look(this.minecraft, this.env), history: this.history, busy: this.busy && { job: this.busy.job, kind: this.busy.kind } };
+      hosts: this.hosts.state(), microsoft: this.account.can, account: this.account.me?.name || '', playing: this.playing, official: official.look(this.minecraft, this.env), history: this.history, busy: this.busy && { job: this.busy.job, kind: this.busy.kind } };
   }
   changed() { this.tell('state', this.state()); }
 
@@ -120,6 +121,7 @@ class Fresnel {
   }
   async look() {
     if (this.busy) return;
+    await this.checkHosts();
     // 스스로 업데이트하지 않게 했어도, 아직 없는 것은 받을 양을 알아야 한다
     const all = Object.keys(this.jobs).filter(key => this.settings.auto || !this.jobs[key].ver);
     if (!all.length) return;
@@ -127,20 +129,91 @@ class Fresnel {
     this.line = (await Promise.all(all.map(key => this.check(key).then(() => true, () => false)))).some(Boolean);
     this.changed();
   }
-  async renew() {
-    try {
-      const got = await self.update({ home: this.home, now: this.app, version: this.version, address: this.content.launcher });
-      if (got && got != this.ready) { this.ready = got; this.log('launcher ' + got); this.changed(); }
-    } catch (e) { this.log('launcher: ' + e.message); }
+  /** 런처의 새 버전을 받아 둔다. 다시 켜면 바뀌는 버전을 돌려준다. 겹쳐 부르면 하나를 함께 기다린다. */
+  renew() {
+    return this.renewing ||= (async () => {
+      try {
+        const got = await self.update({ home: this.home, now: this.app, version: this.version, address: this.content.launcher, on: (version, done, all) => this.tell('renew', { version, part: all ? done / all : 1 }) });
+        if (got && got != this.ready) { this.ready = got; this.log('launcher ' + got); this.changed(); }
+      } catch (e) { this.log('launcher: ' + e.message); }
+      this.renewing = null;
+      return this.ready;
+    })();
   }
   async ping() {
     const before = JSON.stringify(this.servers);
     await Promise.all(Object.entries(this.content.games).map(async ([key, game]) => {
       // 플레이어가 게임의 설정에서 주소를 바꿨으면 그 주소를 본다
       const own = /^\s*serverAddress\s*=\s*"([^"]*)"/m.exec(read(path.join(this.root(key), game.config || 'config/efisland-client.toml'))), at = own ? own[1].trim() : game.server;
-      this.servers[key] = at ? await server.ping(at).then(one => one || { off: true }) : null;
+      const one = at ? await server.ping(at) : null;
+      // 한 주소를 번갈아 쓰므로, 다른 게임의 서버가 켜져 있으면 이 게임의 서버는 꺼진 것이다
+      this.servers[key] = !at ? null : !one || one.mod && game.mod && one.mod != game.mod ? { off: true } : one;
     }));
     if (JSON.stringify(this.servers) != before) this.changed();
+  }
+
+  // ---- 이 PC에 있는 게임 서버
+
+  async checkHosts() {
+    for (const key in this.hosts.games) try { await this.hosts.check(key); } catch (e) { this.log(`server ${key}: ${e.message}`); }
+    this.changed();
+  }
+  /** 서버 관리 화면이 열려 있는 동안 3초마다 부른다. */
+  async watch() {
+    const before = JSON.stringify(this.hosts.now);
+    await this.hosts.look();
+    if (JSON.stringify(this.hosts.now) != before) this.changed();
+  }
+  /** 폴더(choose), 켜는 파일(use), 열쇠(unlock)를 고친다. */
+  async host(what, ...more) {
+    if (this.busy) return { problem: 'working' };
+    try {
+      await this.hosts[what](...more);
+      this.save();
+      this.checkHosts();   // 새 버전이 있는지는 기다리지 않고 알게 되는 대로 보인다
+      return {};
+    } catch (e) {
+      this.log(`server ${what}: ${e.message}`);
+      return { problem: e.kind || 'other' };
+    } finally { this.changed(); }
+  }
+  /** 새 버전이 있으면 받고 서버를 켠다. old면 지금 버전으로 켠다. */
+  async serve(key, { old = false } = {}) {
+    if (this.busy) return { problem: 'working' };
+    const stop = new AbortController(), signal = stop.signal, root = this.hosts.at(key);
+    this.busy = { job: key, kind: 'host', stop };
+    this.changed();
+    let had = '';
+    try {
+      const why = await this.hosts.stop(key);
+      if (why) throw new Problem(why);
+      had = pack.installed(root).version;
+      let version = had;
+      if (!old) {
+        const show = (phase, done, all) => this.tell('progress', this.busy.at = { job: key, kind: 'host', phase, done, all, part: all ? Math.min(1, done / all) : 0 });
+        const own = path.join(root, 'java/bin/java.exe');
+        let java = fs.existsSync(own) && await javas.good(own) ? own : await javas.find(this.home, this.env);
+        if (!java) {
+          const plan = await javas.plan(this.content.java, signal);
+          let done = 0;
+          java = await javas.install(this.home, plan, { signal, on: n => show('java', done += n, plan.bytes) });
+        }
+        show('files', 0, 0);
+        ({ version } = await this.hosts.update(key, { java, jar: path.join(this.app, 'engine.jar'), signal, on: (done, all) => show('files', done, all) }));
+        if (signal.aborted) throw new Problem('stopped');
+      } else if (pack.installed(root).half) throw new Problem('list', '바꾸다 멈춘 파일이 있음');
+      this.hosts.start(key);
+      this.log(`server ${key} ${version} started`);
+      return { version, before: had };
+    } catch (e) {
+      const kind = e.kind || { ENOSPC: 'space', EBUSY: 'busy', EPERM: 'busy', EACCES: 'place' }[e.code] || 'other';
+      if (['net', 'key', 'list'].includes(kind)) this.hosts.now[key].wrong = kind;
+      this.log(`server ${key}, ${kind}: ${e.stack || e.message}`);
+      return { problem: kind, can: ['net', 'list', 'space', 'key', 'java'].includes(kind) && !pack.installed(root).half };
+    } finally {
+      this.busy = null;
+      this.changed();
+    }
   }
 
   // ---- 설치, 업데이트, 검사, 접속

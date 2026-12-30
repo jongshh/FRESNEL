@@ -1,0 +1,8 @@
+island-pack	1
+name	Tactic Ops
+version	1.6.0
+forge	47.4.28
+file	same	95070	ab36cbdae04b22ed5d23e4ddf69bfbb7826fea8ef69b6f09eb7105615c01250a09d45c854540cc8f2745038239e03f8cd543082514f6e8c6cc8fd08eec360ffd	tacticalmovement	mods/tacticaloverhaul-movement-1.1.1.jar	files/tacticaloverhaul-movement-1.1.1-ab36cbdae04b.jar
+file	same	1762000	bef990bf2f5c2144135ca7a137cc87fa0f1b691ec206a11f236421039d123a99622642eade96b17414b9f557fbde3e44529b1199c04310ab792a8f973e45118d	tacticops	mods/tacticops-1.6.0.jar	files/tacticops-1.6.0-bef990bf2f5c.jar
+file	same	3293251	5d302c241b6e6263192bb949388550bb8eaad20e28ff03cc9875c5e2371e309c8765e497c4cd123bde553634324d933df441ee18bebe71234e01fdfb6ce5ee78	takedown	mods/takedown-forge-1.20.1-0.40.1.jar	files/takedown-forge-1.20.1-0.40.1-5d302c241b6e.jar
+end	3
