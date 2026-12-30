@@ -17,7 +17,7 @@ async function where(address) {
   return [host, 25565];
 }
 
-/** {online, players, max, ping, mode, running}. 우리 서버가 아니면 mode가 없다. 답이 없으면 null. */
+/** {players, max, ping}에, 우리 서버이면 {mod}를, Island는 {mode, running}을, Tactic Ops는 {map, running}을 더한다. 답이 없으면 null. */
 async function ping(address, ms = 6000) {
   const [host, port] = await where(address), from = Date.now();
   const raw = await new Promise(yes => {
@@ -43,18 +43,20 @@ async function ping(address, ms = 6000) {
   if (!raw) return null;
   try {
     const said = JSON.parse(raw), out = { players: said.players?.online ?? 0, max: said.players?.max ?? 0, ping: Date.now() - from };
-    const mark = find(said.description);
-    if (mark) { const ours = JSON.parse(mark); out.mode = String(ours.mode); out.running = !!ours.running; }
+    const mark = find(said.description), mod = Object.keys(mark)[0];
+    if (mod) out.mod = mod;
+    if (mark.efisland) { out.mode = String(mark.efisland.mode); out.running = !!mark.efisland.running; }
+    if (mark.tacticops) { out.map = String(mark.tacticops.match?.map || ''); out.running = /^(prepare|live|overtime)$/i.test(mark.tacticops.match?.phase); }
     return out;
   } catch { return null; }
 }
 
-/** 우리 모드가 소개 글에 끼워 넣은 것 (island의 lobby/StatusInfo.java) */
+/** 우리 모드가 소개 글에 끼워 넣은 것. {모드: 내용} (island의 lobby/StatusInfo.java, Tactic Ops의 service/StatusInfo.java) */
 function find(part) {
-  if (!part || typeof part != 'object') return '';
-  if (Array.isArray(part)) return part.map(find).find(Boolean) || '';
-  if (typeof part.insertion == 'string' && part.insertion.startsWith('efisland:')) return part.insertion.slice(9);
-  return find(part.extra);
+  if (!part || typeof part != 'object') return {};
+  if (Array.isArray(part)) return Object.assign({}, ...part.map(find));
+  const own = /^(efisland|tacticops):(\{.*)$/s.exec(part.insertion);
+  return { ...find(part.extra), ...own && { [own[1]]: JSON.parse(own[2]) } };
 }
 
 module.exports = { ping };
