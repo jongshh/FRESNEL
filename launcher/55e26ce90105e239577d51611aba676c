@@ -34,7 +34,7 @@ b,h1,h2,h3{font-weight:800;margin:0}p{margin:0}
 .me{margin-left:auto;padding-right:104px;font-weight:600}
 .wc{position:absolute;right:0;top:0;z-index:8;height:52px;display:flex}.wc button{width:44px;height:100%;display:grid;place-items:center;-webkit-app-region:no-drag}.wc button:hover{background:#ffffff1f}.wc button:last-child:hover{background:#c42b1c}.wc svg{width:12px;height:12px;stroke:var(--soft);stroke-width:1.4;fill:none}.wc button:hover svg{stroke:#fff}
 .ink .wc button:not(:hover) svg{stroke:var(--ink)}
-.live{overflow:hidden;background:#04070c}.live .pick{display:none}.live .fit{width:1280px;height:720px}.live .top{-webkit-app-region:drag}.live .top nav,.live .top .brand{-webkit-app-region:no-drag}.live .grip{position:absolute;left:0;right:88px;top:0;height:36px;z-index:4;-webkit-app-region:drag}
+.live{overflow:hidden;background:#04070c}.live .pick{display:none}.live .fit{width:1280px;height:720px}.live .top{-webkit-app-region:drag}.live .top nav{-webkit-app-region:no-drag}.live .off .grip{position:absolute;left:0;right:88px;top:0;height:36px;z-index:4;-webkit-app-region:drag}
 .foot b{color:var(--text);font-weight:700}.foot em{margin-left:auto;font-style:normal;color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;background:var(--ok);margin-right:8px}.dot.bad{background:var(--warn)}
 /* 영상의 글: 작은 이름, 가는 줄, 큰 글자, 이름표 */
@@ -112,7 +112,7 @@ const url=p=>(window.PICS&&PICS[p])||p;                       // 한 파일로 �
 const cl=v=>Math.max(0,Math.min(1,v)),mix=(a,b,k)=>a+(b-a)*k,io=k=>k<.5?4*k*k*k:1-(2-2*k)**3/2,out=k=>1-(1-cl(k))**3;
 const rnd=(i,s=1)=>{const x=Math.sin(i*127.1+s*311.7)*43758.5453;return x-Math.floor(x)};
 if(shot)document.documentElement.classList.add('shot');
-const LIVE=window.fresnel,api=(...a)=>LIVE.do(...a);   // 실제 런처일 때만 있음
+const LIVE=window.fresnel,api=async(name,...a)=>{const r=await LIVE.do(name,...a);if(/^(look|run|rename|accept|set|place)$/.test(name)){take(await LIVE.do('state'));dirty=1}return r};   // 알림보다 답이 먼저 올 수 있어, 바뀌었을 상태를 다시 물음
 if(LIVE)document.body.classList.add('live');
 let st=null,prog=null,fault={},last={},checking='',terms='',full=false,naming=false;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`),day=s=>s?s.replace(/(\d+)-(\d+)-(\d+).*/,(_,y,m,d)=>`${y}. ${+m}. ${+d}.`):'',clock=s=>{const d=new Date(s);return`${d.getMonth()+1}. ${d.getDate()}. ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
