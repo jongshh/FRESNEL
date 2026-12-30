@@ -1,0 +1,8 @@
+{
+  "name": "fresnel",
+  "productName": "FRESNEL",
+  "version": "0.1.1",
+  "description": "LIGHTHOUSE terminal",
+  "main": "boot.js",
+  "private": true
+}
