@@ -1,0 +1,89 @@
+// 여러 곳에서 쓰는 작은 것들. 라이브러리 없이 Node만 쓴다
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+
+/** 런처가 멈춘 까닭. kind는 화면에서 글을 고르는 데 쓴다 (docs/launcher/texts.txt의 problem.*) */
+class Problem extends Error {
+  constructor(kind, detail = '') { super(kind + (detail ? ': ' + detail : '')); this.kind = kind; }
+}
+
+const net = { fetch: (...a) => fetch(...a) };   // 창이 있으면 main.js가 Windows의 프록시를 따르는 것으로 바꾼다
+
+/** https만 쓴다. 이 PC 안에서 시험할 때만 http를 받는다. */
+function safe(url) {
+  const u = new URL(url);
+  if (u.protocol != 'https:' && !(u.protocol == 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname))) throw new Problem('list', '안전하지 않은 주소 ' + u.origin);
+  return url;
+}
+async function ask(url, { signal, ms = 15000 } = {}) {
+  const u = new URL(safe(url));
+  const wait = AbortSignal.timeout(ms), all = signal ? AbortSignal.any([signal, wait]) : wait;
+  let answer;
+  try {
+    answer = await net.fetch(url, { signal: all, cache: 'no-store' });
+  } catch (e) {
+    if (signal?.aborted) throw new Problem('stopped');
+    throw new Problem('net', `${u.host} ${e.cause?.code || e.message}`);
+  }
+  if (!answer.ok) throw new Problem('net', `HTTP ${answer.status} ${url}`);
+  return answer;
+}
+const text = async (url, o) => (await ask(url, o)).text();
+const json = async (url, o) => JSON.parse(await text(url, o));
+
+/** 파일 하나를 받는다. 해시가 맞을 때만 제 이름이 된다. sum은 {sha1: ...}이나 {sha512: ...}. */
+async function download(url, to, sum, { signal, on = () => {} } = {}) {
+  const [[kind, want]] = Object.entries(sum), part = to + '.part';
+  if (fs.existsSync(to) && await hash(to, kind) == want) { on(fs.statSync(to).size); return; }
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  for (let round = 0; ; round++) {
+    let got = 0, out;
+    try {
+      const answer = await ask(url, { signal, ms: 600000 }), digest = crypto.createHash(kind);
+      out = await fs.promises.open(part, 'w');
+      for await (const some of answer.body) {
+        const bytes = Buffer.from(some);
+        digest.update(bytes);
+        await out.write(bytes);
+        got += bytes.length;
+        on(bytes.length);
+      }
+      await out.close();
+      if (digest.digest('hex') != want) throw new Problem('net', '받은 내용이 다름 ' + url);
+      fs.renameSync(part, to);
+      return;
+    } catch (e) {
+      await out?.close().catch(() => {});
+      on(-got);
+      if (signal?.aborted) throw new Problem('stopped');
+      if (e.code == 'ENOSPC') throw new Problem('space');
+      if (round >= 2) throw e instanceof Problem ? e : new Problem('net', String(e.message));
+      await new Promise(yes => setTimeout(yes, 700 * (round + 1)));
+    }
+  }
+}
+
+function hash(file, kind = 'sha512') {
+  return new Promise((yes, no) => {
+    const digest = crypto.createHash(kind);
+    fs.createReadStream(file).on('data', d => digest.update(d)).on('end', () => yes(digest.digest('hex'))).on('error', no);
+  });
+}
+
+/** 여럿을 한꺼번에, 그러나 정한 수만큼만. */
+async function each(list, many, work) {
+  const left = [...list];
+  await Promise.all(Array.from({ length: many }, async () => { while (left.length) await work(left.shift()); }));
+}
+
+const read = (file, or = '') => { try { return fs.readFileSync(file, 'utf8'); } catch { return or; } };
+const readJson = (file, or = null) => { try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return or; } };
+
+/** 쓰다가 꺼져도 반만 쓴 파일이 남지 않는다. */
+function write(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const part = file + '.part', to = fs.openSync(part, 'w');
+  try { fs.writeFileSync(to, content); fs.fsyncSync(to); } finally { fs.closeSync(to); }
+  fs.renameSync(part, file);
+}
+
+module.exports = { Problem, net, safe, ask, text, json, download, hash, each, read, readJson, write };

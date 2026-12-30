@@ -1,0 +1,75 @@
+// 게임을 우리 런처에서 바로 켠다. 버전 파일을 읽는 방법과 파일의 자리는 공식 Launcher와 같아, 이미 받아 둔 것을 함께 쓴다
+const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
+const { Problem, json, download, hash, each, readJson } = require('./tools');
+
+const ASSETS = 'https://resources.download.minecraft.net/';
+const version = (at, id) => path.join(at, 'versions', id, id + '.json');
+
+/** 이 PC에 맞는 줄인지. 창 크기나 바로 접속처럼 우리가 쓰지 않는 기능의 줄은 뺀다. */
+function fits(rules) {
+  if (!rules) return true;
+  let yes = false;
+  for (const r of rules) {
+    const o = r.os || {};
+    if (r.features || o.name && o.name != 'windows' || o.arch && { x86: 'ia32', x64: 'x64', arm64: 'arm64' }[o.arch] != process.arch || o.version && !new RegExp(o.version).test(os.release())) continue;
+    yes = r.action == 'allow';
+  }
+  return yes;
+}
+const libraries = book => (book?.libraries || []).filter(l => fits(l.rules) && l.downloads?.artifact).map(l => ({ ...l.downloads.artifact, name: l.name }));
+
+/** 받을 것의 목록과 크기. Forge를 설치하기 전에도 부를 수 있다. full이면 크기만 보지 않고 내용까지 견준다. */
+async function plan({ at, minecraft, id, versions, assets = ASSETS, full, signal }) {
+  const file = version(at, minecraft);
+  if (!readJson(file)?.downloads?.client) {
+    const one = (await json(versions, { signal })).versions?.find(v => v.id == minecraft);
+    if (!one) throw new Problem('list', '게임의 버전이 목록에 없음');
+    fs.rmSync(file, { force: true });
+    await download(one.url, file, { sha1: one.sha1 }, { signal });
+  }
+  const game = readJson(file), index = path.join(at, 'assets/indexes', game.assetIndex.id + '.json'), want = new Map();
+  const add = (to, { url, sha1, size }) => {
+    const there = path.resolve(at, to);
+    if (!there.startsWith(path.resolve(at) + path.sep)) throw new Problem('list', '쓸 수 없는 자리 ' + to);
+    if (url && sha1) want.set(there, { to: there, url, sha1, size });
+  };
+  await download(game.assetIndex.url, index, { sha1: game.assetIndex.sha1 }, { signal });
+  add(`versions/${minecraft}/${minecraft}.jar`, game.downloads.client);
+  for (const l of [...libraries(game), ...libraries(readJson(version(at, id)))]) add('libraries/' + l.path, l);
+  for (const o of Object.values(readJson(index).objects)) add(`assets/objects/${o.hash.slice(0, 2)}/${o.hash}`, { url: `${assets}${o.hash.slice(0, 2)}/${o.hash}`, sha1: o.hash, size: o.size });
+  const files = [];
+  await each(want.values(), 16, async f => {
+    const there = await fs.promises.stat(f.to).catch(() => null);
+    if (there?.size !== f.size || full && await hash(f.to, 'sha1') != f.sha1) files.push(f);
+  });
+  return { files, bytes: files.reduce((sum, f) => sum + f.size, 0) };
+}
+const fetch = (plan, { signal, on }) => each(plan.files, 16, f => download(f.url, f.to, { sha1: f.sha1 }, { signal, on }));
+
+/** java에 넘길 말. 순서는 공식 Launcher와 같다. */
+function command({ at, root, minecraft, id, me, app, args, natives, brand }) {
+  const game = readJson(version(at, minecraft)), forge = readJson(version(at, id));
+  if (!game?.arguments || !forge?.mainClass) throw new Problem('forge', '버전 파일 없음');
+  // Forge는 클라이언트 파일이 자기 버전의 이름일 때만 겹치지 않게 뺀다. 공식 Launcher도 이렇게 베껴 둔다
+  const client = path.join(at, 'versions', minecraft, minecraft + '.jar'), jar = path.join(at, 'versions', id, id + '.jar');
+  if (!fs.existsSync(jar) || fs.statSync(jar).size != fs.statSync(client).size) fs.copyFileSync(client, jar);
+  const paths = [...libraries(forge), ...libraries(game)].map(l => path.join(at, 'libraries', l.path)), lost = paths.find(p => !fs.existsSync(p));
+  if (lost) throw new Problem('forge', '라이브러리 없음 ' + path.basename(lost));
+  const words = { auth_player_name: me.name, auth_uuid: me.id, auth_access_token: me.token, auth_xuid: me.xuid, clientid: Buffer.from(app).toString('base64'), user_type: 'msa',
+    version_name: id, version_type: forge.type || game.type, game_directory: root, assets_root: path.join(at, 'assets'), assets_index_name: game.assetIndex.id,
+    library_directory: path.join(at, 'libraries'), classpath_separator: path.delimiter, classpath: [...new Set(paths), jar].join(path.delimiter), natives_directory: natives, launcher_name: brand[0], launcher_version: brand[1] };
+  const fill = list => (list || []).flatMap(a => typeof a == 'string' ? a : fits(a.rules) ? a.value : []).map(a => a.replace(/\$\{(\w+)\}/g, (all, k) => words[k] ?? all));
+  return [...fill(game.arguments.jvm), ...fill(forge.arguments?.jvm), ...args, forge.mainClass, ...fill(game.arguments.game), ...fill(forge.arguments?.game)];
+}
+
+/** 런처를 닫아도 게임은 남는다. 켜지지 못한 까닭은 게임의 기록에 안 남을 수 있어 따로 적는다. */
+function start({ java, args, root, notes }) {
+  const out = fs.openSync(notes, 'w');
+  try {
+    const run = spawn(path.join(path.dirname(java), 'javaw.exe'), args, { cwd: root, detached: true, stdio: ['ignore', 'ignore', out] });
+    run.unref();
+    return run;
+  } finally { fs.closeSync(out); }
+}
+
+module.exports = { fits, plan, fetch, command, start };

@@ -25,7 +25,7 @@ function look(minecraft, env) {
   return books(minecraft).length ? '' : 'first';
 }
 
-const running = () => new Promise(yes => execFile('tasklist', ['/fo', 'csv', '/nh'], { windowsHide: true, maxBuffer: 1 << 22 }, (e, out) => yes(!e && /^"(Minecraft|MinecraftLauncher)\.exe"/im.test(out))));
+const running = async () => !process.env.FRESNEL_OFFICIAL && new Promise(yes => execFile('tasklist', ['/fo', 'csv', '/nh'], { windowsHide: true, maxBuffer: 1 << 22 }, (e, out) => yes(!e && /^"(Minecraft|MinecraftLauncher)\.exe"/im.test(out))));
 
 // ---- Forge
 
@@ -98,4 +98,4 @@ function start(env) {
   spawn(exe, more, { detached: true, stdio: 'ignore' }).unref();
 }
 
-module.exports = { program, look, running, forgeId, hasForge, installForge, args, profile, ready, start };
+module.exports = { program, books, look, running, forgeId, hasForge, installForge, args, profile, ready, start };

@@ -16,7 +16,9 @@
 
 모드와 런처에 들어 있는 그림, 모델, 소리, 음악, 영상, 글, 등장인물과 세계관도 같습니다.
 
-다른 제작자의 저작물에는 해당 제작자의 약관이 적용됩니다. 목록은 [NOTICE.md](NOTICE.md)에 있습니다.
+Tactic Ops (모드, Jongsh)의 사용 조건은 이 약관 대신 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)을 따릅니다.
+
+다른 제작자의 저작물에는 해당 제작자의 약관이 적용됩니다. 목록은 [NOTICE.md](NOTICE.md)와, 다른 콘텐츠는 그 폴더의 NOTICE.md에 있습니다.
 
 ## 2. 권리
 
@@ -43,9 +45,10 @@
 
 - 게임이나 런처를 켤 때 이 저장소의 목록을 확인하고, 바뀐 모드와 설정을 받아 교체합니다. 런처도 새 버전을 이 저장소에서 받아 교체합니다.
 - 모드 파일은 이 저장소, Modrinth, CurseForge에서 받습니다. 이때 일반적인 다운로드와 같이 IP 주소가 해당 서비스에 전달됩니다.
-- 런처는 설치에 필요한 Forge와 Java를 각각의 공식 배포처에서 받고, Minecraft Launcher에 설치 구성 하나를 더합니다. 계정 정보는 읽지 않습니다.
+- 런처는 설치에 필요한 Forge, Java, 게임 파일을 각각의 공식 배포처에서 받고, Minecraft Launcher에 설치 구성 하나를 더합니다. Minecraft Launcher의 계정 정보는 읽지 않습니다.
+- 런처에서 Microsoft 계정으로 로그인하는 경우, 비밀번호는 플레이어의 브라우저에서 Microsoft에만 입력합니다. 로그인 유지에 필요한 정보는 암호화하여 플레이어의 PC에만 저장하고, Microsoft, Xbox, Minecraft의 공식 서버에만 보냅니다. 로그아웃하면 삭제됩니다.
 - 런처는 게임 서버에 접속 인원과 경기 상태를 물어봅니다.
-- 플레이어의 이름, 기록, 설정은 수집하거나 보내지 않습니다.
+- 제작자는 플레이어의 이름, 계정, 기록, 설정을 수집하지 않습니다.
 - `mods` 폴더의 `pack-update.jar`를 삭제하거나 런처의 자동 업데이트를 끄면 중단됩니다.
 
 ## 6. 책임
@@ -64,7 +67,7 @@ Minecraft를 정식으로 보유해야 하며 [Minecraft 최종 사용자 라이
 
 ## Summary in English
 
-Copyright (c) 2026 Jongsh (Escape from Island, Tactical Overhaul Movement, pack-update, FRESNEL). Copyright (c) 2026 Cinnamon0703 (Takedown). All rights reserved.
+Copyright (c) 2026 Jongsh (Escape from Island, Tactical Overhaul Movement, pack-update, FRESNEL). Copyright (c) 2026 Cinnamon0703 (Takedown). All rights reserved. Tactic Ops, Copyright (c) 2026 Jongsh, is licensed separately under CC BY-NC-ND 4.0.
 
 You may install and play, make and publish videos, streams and screenshots (including monetized ones), and keep personal backups. Running a server needs the creators' permission. Do not re-upload, sell, bundle, distribute modified versions, or reuse the art, models, sounds, music, film or characters elsewhere. Provided as is, without warranty. Works of others keep their own licenses, see [NOTICE.md](NOTICE.md). The Korean text above is the binding one.
 

@@ -1,0 +1,109 @@
+// Microsoft 로그인. 비밀번호는 플레이어의 브라우저에서 Microsoft에만 적고, 런처는 이 PC 안(localhost)으로 돌아온 답만 받는다.
+// 받은 것은 seal로 잠가 이 PC에만 둔다. 기록에는 토큰도, 서버가 보낸 글도 적지 않는다. 공식 Launcher의 계정 파일은 열지 않는다
+const fs = require('fs'), http = require('http'), crypto = require('crypto');
+const { Problem, net, safe, write } = require('./tools');
+
+const SCOPE = 'XboxLive.signin offline_access', SOON = 2 * 3600e3, PATIENCE = 10 * 60e3;
+const code = bytes => crypto.randomBytes(bytes).toString('base64url');
+// Xbox가 거절하는 까닭 (XErr)
+const XBOX = { 2148916233: 'xbox', 2148916235: 'xbox', 2148916236: 'age', 2148916237: 'age', 2148916238: 'age' };
+
+class Account {
+  /** file 잠근 것을 둘 자리, where 주소와 앱의 번호(content.json의 microsoft), seal {lock, open}이 없으면 끌 때까지만 기억함, page(됐는지) 브라우저에 보일 글 */
+  constructor({ file, where, seal, browse, page = String, log = () => {} }) {
+    Object.assign(this, { file, where, seal, browse, page, log, me: null });
+    this.can = !!where?.id;
+    if (this.can && seal) try { this.me = JSON.parse(seal.open(fs.readFileSync(file))); } catch { /* 처음이거나, 다른 PC에서 옮겨 온 것 */ }
+  }
+
+  forget() { this.me = null; fs.rmSync(this.file, { force: true }); }
+  #keep(me) { this.me = me; if (this.seal) write(this.file, this.seal.lock(JSON.stringify(me))); }
+
+  // ---- 묻고 답하기
+
+  async #ask(what, url, { json, form, token, signal } = {}) {
+    let answer, said = {};
+    const wait = AbortSignal.timeout(20000);
+    try {
+      answer = await net.fetch(safe(url), { method: json || form ? 'POST' : 'GET', signal: signal ? AbortSignal.any([signal, wait]) : wait, cache: 'no-store', credentials: 'omit', redirect: 'error',
+        headers: { accept: 'application/json', ...json && { 'content-type': 'application/json' }, ...form && { 'content-type': 'application/x-www-form-urlencoded' }, ...token && { authorization: 'Bearer ' + token } },
+        body: json ? JSON.stringify(json) : form ? new URLSearchParams(form).toString() : undefined });
+      said = await answer.json().catch(() => ({}));
+    } catch (e) {
+      if (signal?.aborted) throw new Problem('stopped');
+      throw e instanceof Problem ? e : new Problem('account', `${what} ${e.cause?.code || e.name}`);
+    }
+    if (answer.status == 429 || answer.status >= 500) throw new Problem('account', `${what} HTTP ${answer.status}`);
+    return { ok: answer.ok, status: answer.status, said: said || {} };
+  }
+
+  /** Microsoft → Xbox → Minecraft 순서로 표를 바꿔 가고, 게임을 가졌는지와 이름을 확인한다. */
+  async #enter(grant, signal) {
+    const { where } = this, was = this.me, no = (kind, what, a, more = '') => { throw new Problem(kind, `${what} HTTP ${a.status} ${more}`.trim()); };
+    const ms = await this.#ask('microsoft', where.login + 'token', { form: { client_id: where.id, scope: SCOPE, ...grant }, signal });
+    if (!ms.ok || !ms.said.access_token) no(ms.said.error == 'invalid_grant' && grant.refresh_token ? 'again' : 'login', 'microsoft', ms, `${/^\w+$/.exec(ms.said.error) || ''} ${/AADSTS\d+/.exec(ms.said.error_description) || ''}`);
+    const live = await this.#ask('xbox', where.xbox, { json: { Properties: { AuthMethod: 'RPS', SiteName: 'user.auth.xboxlive.com', RpsTicket: 'd=' + ms.said.access_token }, RelyingParty: 'http://auth.xboxlive.com', TokenType: 'JWT' }, signal });
+    if (!live.ok) no('login', 'xbox', live);
+    const pass = await this.#ask('xsts', where.xsts, { json: { Properties: { SandboxId: 'RETAIL', UserTokens: [live.said.Token] }, RelyingParty: 'rp://api.minecraftservices.com/', TokenType: 'JWT' }, signal });
+    if (!pass.ok) no(XBOX[pass.said.XErr] || 'login', 'xsts', pass, +pass.said.XErr || '');
+    const game = await this.#ask('minecraft', where.game + 'authentication/login_with_xbox', { json: { identityToken: `XBL3.0 x=${pass.said.DisplayClaims?.xui?.[0]?.uhs};${pass.said.Token}` }, signal });
+    if (!game.ok) no(game.status == 403 ? 'approval' : 'login', 'minecraft', game);   // 403은 Mojang이 아직 우리 앱을 승인하지 않은 것
+    const token = game.said.access_token, has = await this.#ask('entitlements', where.game + 'entitlements/mcstore', { token, signal });
+    if (!has.ok) no('login', 'entitlements', has);
+    if (!has.said.items?.some(i => /^(game|product)_minecraft$/.test(i.name))) throw new Problem('owner');
+    const who = await this.#ask('profile', where.game + 'minecraft/profile', { token, signal });
+    if (who.status == 404) throw new Problem('nameless');
+    if (!who.ok || !/^[0-9a-f]{32}$/.test(who.said.id) || !/^\w{1,16}$/.test(who.said.name)) no('login', 'profile', who);
+    let xuid = '';
+    try { xuid = String(JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).xuid || ''); } catch { /* 없어도 켜진다 */ }
+    if (grant.refresh_token && this.me != was) throw new Problem('stopped');   // 새로 받는 동안 로그아웃하거나 계정을 바꿈
+    this.#keep({ id: who.said.id, name: who.said.name, xuid, token, until: Date.now() + (+game.said.expires_in || 0) * 1000, refresh: ms.said.refresh_token || grant.refresh_token });
+    return this.me;
+  }
+
+  // ---- 밖에서 부르는 것
+
+  /** 브라우저에서 로그인한다. 브라우저가 이미 로그인되어 있으면 Microsoft가 바로 돌려보낸다. other면 계정을 고르게 한다. */
+  async login({ other = false, signal } = {}) {
+    if (!this.can) throw new Problem('login', '앱의 번호 없음');
+    const proof = code(48), state = code(24), wait = AbortSignal.any([AbortSignal.timeout(PATIENCE), ...signal ? [signal] : []]), door = await this.#door(state, wait);
+    try {
+      const ask = new URLSearchParams({ client_id: this.where.id, response_type: 'code', redirect_uri: door.url, response_mode: 'query', scope: SCOPE, state,
+        code_challenge: crypto.createHash('sha256').update(proof).digest('base64url'), code_challenge_method: 'S256', ...other && { prompt: 'select_account' } });
+      await this.browse(safe(this.where.login + 'authorize?' + ask.toString().replaceAll('+', '%20')));
+      const got = await door.got;
+      return await this.#enter({ grant_type: 'authorization_code', code: got, redirect_uri: door.url, code_verifier: proof }, signal);
+    } finally { door.close(); }
+  }
+
+  /** 켤 때 쓸 표. 곧 끝나면 새로 받는다. 다시 로그인해야 하면 잊고 알린다. */
+  async ready(signal) {
+    if (!this.me) throw new Problem('again');
+    if (this.me.until - Date.now() > SOON) return this.me;
+    // 켤 때 미리 받는 것과 접속이 겹치면 하나를 함께 기다린다
+    return this.going ||= this.#enter({ grant_type: 'refresh_token', refresh_token: this.me.refresh }, signal)
+      .catch(e => { if (e.kind == 'again') this.forget(); throw e; }).finally(() => { this.going = null; });
+  }
+
+  /** 답을 한 번만 받는 문. 이 PC에서만 두드릴 수 있고, 우리가 보낸 state가 없으면 열지 않는다. */
+  async #door(state, signal) {
+    let yes, no;
+    const got = new Promise((y, n) => { yes = y; no = n; });
+    got.catch(() => {});
+    const heard = (q, a) => {
+      const at = new URL(q.url, 'http://localhost'), said = at.searchParams;
+      if (q.method != 'GET' || at.pathname != '/' || said.get('state') != state) { a.writeHead(404, { connection: 'close' }).end(); return; }
+      const ok = said.get('code');
+      a.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'", connection: 'close' }).end(this.page(!!ok));
+      if (ok) yes(ok); else no(new Problem(said.get('error') == 'access_denied' ? 'stopped' : 'login', 'authorize ' + (/^\w+$/.exec(said.get('error')) || '')));
+    };
+    const open = (port, host) => new Promise((y, n) => { const s = http.createServer(heard); s.on('error', n).listen({ port, host, exclusive: true }, () => y(s)); });
+    const doors = [await open(0, '127.0.0.1')], { port } = doors[0].address();
+    try { doors.push(await open(port, '::1')); } catch { /* IPv6가 없는 PC. 브라우저는 127.0.0.1로도 두드린다 */ }
+    signal.addEventListener('abort', () => no(new Problem('stopped')), { once: true });
+    if (signal.aborted) no(new Problem('stopped'));
+    return { url: 'http://localhost:' + port, got, close: () => doors.forEach(s => s.close()) };
+  }
+}
+
+module.exports = { Account };
