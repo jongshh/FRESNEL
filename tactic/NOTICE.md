@@ -25,7 +25,7 @@
 | [ParCool!](https://modrinth.com/project/Fsvx2bdR) | alRex_U | GNU LESSER GENERAL PUBLIC LICENSE Version 3 |
 | [ParCool+ / Compatibility Addon](https://www.curseforge.com/projects/1132901) | 공식 페이지 참고 | GNU LESSER GENERAL PUBLIC LICENSE VERSION 3 |
 | [Player Animator](https://modrinth.com/project/gedNE4y2) | KosmX | MIT |
-| [Ragdollified](https://modrinth.com/project/PMOR9v1z) | raiiiden | CUSTOM |
+| [Ragdollified](https://www.curseforge.com/projects/1417732) | raiiiden | CUSTOM |
 | [Shoulder Surfing Reloaded](https://www.curseforge.com/projects/243190) | Exopandora | MIT |
 | [Simple Voice Chat](https://modrinth.com/project/9eGKb6K1) | Max Henkel | All rights reserved |
 | [Sodium Dynamic Lights](https://modrinth.com/project/PxQSWIcD) | ol1v3 | MIT |
@@ -36,8 +36,9 @@
 | [tacz-tweaks-example-pack](https://modrinth.com/project/H8peNuJG) | 공식 페이지 참고 | 공식 페이지 참고 |
 | [TaCZ: Additions](https://www.curseforge.com/projects/1356005) | Raiiiden | ARR |
 | [TaCZ: Presence](https://modrinth.com/project/OA8dQgG0) | TACZ Team | All Rights Reserved |
-| [Third Person Shooting: Zero](https://modrinth.com/project/yl6ylodU) | ChloePrime | MIT |
+| [Third Person Shooting: Zero](https://www.curseforge.com/projects/969378) | ChloePrime | MIT |
 | [throwable_thing_v1.4.0](https://edge.forgecdn.net/files/6519/751/throwable_thing_v1.4.0-1.1.5.zip) | 공식 페이지 참고 | 공식 페이지 참고 |
 | [Timeless & Classics Guns: Zero](https://modrinth.com/project/SzzJttH8) | Serene Wave Studio / Timeless Squad | GPL3 / CC BY-NC-ND 4.0 |
 | [Xaero's Minimap](https://modrinth.com/project/JkSi2Fzx) | xaero96 | All Rights Reserved |
 | [YetAnotherConfigLib](https://modrinth.com/project/1eAoo2KR) | isXander | LGPL-3.0-or-later |
+| [Zarith](https://www.curseforge.com/projects/1720181) | raiiiden | CUSTOM |

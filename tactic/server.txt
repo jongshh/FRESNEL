@@ -1,8 +1,12 @@
 island-pack	1
 name	Tactic Ops
-version	1.6.0
-forge	47.4.28
-file	same	95070	ab36cbdae04b22ed5d23e4ddf69bfbb7826fea8ef69b6f09eb7105615c01250a09d45c854540cc8f2745038239e03f8cd543082514f6e8c6cc8fd08eec360ffd	tacticalmovement	mods/tacticaloverhaul-movement-1.1.1.jar	files/tacticaloverhaul-movement-1.1.1-ab36cbdae04b.jar
-file	same	1762000	bef990bf2f5c2144135ca7a137cc87fa0f1b691ec206a11f236421039d123a99622642eade96b17414b9f557fbde3e44529b1199c04310ab792a8f973e45118d	tacticops	mods/tacticops-1.6.0.jar	files/tacticops-1.6.0-bef990bf2f5c.jar
-file	same	3293251	5d302c241b6e6263192bb949388550bb8eaad20e28ff03cc9875c5e2371e309c8765e497c4cd123bde553634324d933df441ee18bebe71234e01fdfb6ce5ee78	takedown	mods/takedown-forge-1.20.1-0.40.1.jar	files/takedown-forge-1.20.1-0.40.1-5d302c241b6e.jar
-end	3
+version	1.6.2
+forge	47.4.32
+file	same	1452348	4bb30e0ab55451ce5bc7d861b9a06444a092ef47a4c1263f681f9b8060390f70363011a005c2884008e59c36a5900fc6b74ede4d5db6a5bfeb4c9333f5f08459	ragdollified	mods/ragdollified-forge-1.20.1-1.2.2.jar	https://edge.forgecdn.net/files/9437/444/ragdollified-forge-1.20.1-1.2.2.jar
+file	same	163919	478401e8e5c9aa3dbabdef6bfc5706a882467f08c17c9f85fab38fd26d6eba14454e955b164ce9ed1bf070da3a2d71a91759c5664d259592e4fb8b7a929d266f	tacticalmovement	mods/tacticaloverhaul-movement-2.1.0.jar	files/tacticaloverhaul-movement-2.1.0-478401e8e5c9.jar
+file	same	1768224	5a22dc50fb5368aef91f3829a1d67adad61c3cdbf4baa47cd9028c1f289117ed3987298ea513832013b9dc37a34971173c9e212696a50143537d0b09b22826d5	tacticops	mods/tacticops-1.6.2.jar	files/tacticops-1.6.2-5a22dc50fb53.jar
+file	same	224818	543c7e7045845d61792e3fd757cf8b2ae991948366da0c90e89a3249173da9bf57bb21af1094db8d1bebd3df4a83d74b9d90cec605e4e9d2a0c7765a44f82714	taczadditions	mods/taczadditions-forge-1.20.1-1.3.7-hotfix2.jar	https://edge.forgecdn.net/files/9499/690/taczadditions-forge-1.20.1-1.3.7-hotfix2.jar
+file	same	3375844	73ddcc1c233335d785eb51cd23d9824086a0233553a40f7295ed8629a5cfef6adf55adfa913b7dfb6d3ef4c2c110aa8722c805039f6f6f97f9095e923413f5cf	takedown	mods/takedown-forge-1.20.1-0.40.2.jar	files/takedown-forge-1.20.1-0.40.2-73ddcc1c2333.jar
+file	same	4941883	a4559a194b00bb9847341af7a3586bf0d14a2e273160eb954d5ca88cea8a87bcb1459a2934efd0eae9f3ee73cac97eebf23e8a61bf4becb3a7011ff2c12cdc47	voicechat	mods/voicechat-forge-1.20.1-2.6.28.jar	https://cdn.modrinth.com/data/9eGKb6K1/versions/mAMFHnLd/voicechat-forge-1.20.1-2.6.28.jar
+file	same	12099151	0bb4dbd096ff9a3f5cb2a071c0b021c2a0cfb3266a4e6ee15714d97e12ded1e9806a94360305b9988b3f677b9e2113e3919a8ebce37c483cbcf4e1c65a842449	zarith	mods/zarith-forge-1.20.1-0.4.0.jar	https://edge.forgecdn.net/files/10047/891/zarith-forge-1.20.1-0.4.0.jar
+end	7
