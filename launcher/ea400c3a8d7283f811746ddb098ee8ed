@@ -134,7 +134,7 @@ const JOBS={
   ilium:{name:'Escape from Ilium',pic:'fly/ilium.webp',at:'50% 30%/150%',who:'marco',desc:T('list.ilium'),facts:[],wait:'개발 중'},
   void:{name:'미공개',pic:'fly/void.webp',at:'62% 46%/190%',who:'johnstein',desc:T('list.void'),facts:[],wait:'협상 중'}};
 if(LIVE){Object.assign(JOBS.island,{ver:'',next:'',facts:JOBS.island.facts.slice(0,2),list:[]});Object.assign(JOBS.tactic,{ver:'',facts:JOBS.tactic.facts.slice(0,2),list:JOBS.tactic.list.slice(0,3),base:JOBS.tactic.list.slice(0,2),wait:'배포 준비 중'})}
-const MODES={solo:'솔로',duo:'듀오',squad:'스쿼드',coop:'협동'};
+const MODES={solo:'솔로',duo:'듀오',squad:'스쿼드',coop:'협동',peace:'평화',story:'스토리'};
 // 런처가 알려 준 상태를 화면의 것으로 옮김. 모르는 것은 지어내지 않고 비워 둠
 function take(s){st=s;if(s.name)USER=s.name;({calm,theme,gfx,mem,wear}=s);host=s.greeter;
   for(const k in s.jobs){const a=s.jobs[k],j=JOBS[k],v=s.servers[k],on=v&&!v.off;if(!j)continue;delete j.wait;have[k]=a.ver?1:0;j.ver=a.ver;j.next=a.ver?a.next:'';j.size=a.size/1e6;

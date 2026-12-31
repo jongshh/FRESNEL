@@ -8,7 +8,7 @@ Escape from Island: Minecraft 1.20.1, Forge 47.4.32
 
 | 경우 | 방법 |
 |---|---|
-| 런처 사용 (권장) | 전달받은 `FRESNEL` zip의 압축을 풀고 `FRESNEL.exe` 실행. 공식 Minecraft Launcher에 한 번 로그인되어 있어야 함 |
+| 런처 사용 (권장) | 전달받은 `FRESNEL.exe`를 실행하고 Microsoft 계정으로 로그인. Minecraft: Java Edition 보유 필요 |
 | 모드팩이 이미 있음 | [pack-update.jar](pack-update.jar)를 받아 게임 폴더의 `mods`에 넣기. 설정은 그대로 유지 |
 | CurseForge 앱, PrismLauncher에 처음 설치 | 전달받은 `Escape from Island (auto).zip`을 CurseForge 앱이나 PrismLauncher로 가져오기. CurseForge 앱에서는 **All Files** 선택 |
 
