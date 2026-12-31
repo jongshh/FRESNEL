@@ -1,0 +1,53 @@
+// 플레이어의 스킨. 이름이나 계정 번호로 Mojang의 공개 주소에 묻고, 받은 그림은 이 PC에 둔다. 로그인은 필요 없다
+const { net, safe, readJson, write } = require('./tools');
+
+const FRESH = 3600e3, MOST = 200e3;
+
+class Skins {
+  /** file 받은 것을 둘 자리, where 주소(content.json의 skins). 없으면 묻지 않는다 */
+  constructor({ file, where }) { Object.assign(this, { file, where, who: {}, kept: readJson(file, {}) || {} }); }
+
+  #same({ id = '', name = '' }) { const k = this.kept; return id ? k.id == id : !!name && k.name == name.toLowerCase(); }
+  /** 화면에 보일 것. 지금 찾는 사람의 것이 아니면 없다. */
+  get now() { return this.kept.png && this.#same(this.who) ? { key: this.kept.hash, png: this.kept.png, thin: !!this.kept.thin } : null; }
+
+  async #get(url) {
+    let answer;
+    // 까닭에 주소를 적으면 이름이 기록에 남으므로 적지 않는다
+    try { answer = await net.fetch(safe(url), { signal: AbortSignal.timeout(15000), credentials: 'omit' }); } catch (e) { throw Error('skin: ' + (e.cause?.code || e.name)); }
+    if (answer.status == 404 || answer.status == 204) return null;
+    if (!answer.ok) throw Error('skin: HTTP ' + answer.status);
+    return Buffer.from(await answer.arrayBuffer());
+  }
+
+  /** 이 사람의 스킨을 갖춘다. 한 시간 안에 물었으면 묻지 않는다. 보일 것이 바뀌었으면 참. */
+  async look({ id = '', name = '' }) {
+    // 이름만으로 만든 번호(버전 3)는 Mojang이 모른다
+    id = id.replaceAll('-', '').toLowerCase();
+    if (!/^[0-9a-f]{12}4[0-9a-f]{19}$/.test(id)) id = '';
+    if (!/^\w{1,16}$/.test(name)) name = '';
+    const before = this.now?.key;
+    this.who = { id, name };
+    if (!this.where || !id && !name || this.#same(this.who) && Date.now() - this.kept.at < FRESH) return this.now?.key != before;
+    const keep = more => { if (this.who.id != id || this.who.name != name) return; this.kept = { id: found, name: name.toLowerCase(), at: Date.now(), ...more }; write(this.file, JSON.stringify(this.kept)); };
+    let found = id;
+    if (!found) {
+      const who = await this.#get(this.where.names + encodeURIComponent(name));
+      found = who ? String(JSON.parse(who).id) : '';
+      if (!/^[0-9a-f]{32}$/.test(found)) { found = ''; keep({}); return this.now?.key != before; }
+    }
+    const said = await this.#get(this.where.profiles + found), own = said && JSON.parse(said).properties?.find(p => p.name == 'textures');
+    const skin = own && JSON.parse(Buffer.from(own.value, 'base64')).textures?.SKIN, hash = /^https?:\/\/textures\.minecraft\.net\/texture\/([0-9a-f]{20,80})$/.exec(skin?.url)?.[1];
+    if (!hash) { keep({}); return this.now?.key != before; }
+    let png = hash == this.kept.hash ? this.kept.png : '';
+    if (!png) {
+      const got = await this.#get(this.where.textures + hash);
+      if (!got || got.length > MOST || got.length < 33 || got.readUInt32BE(0) != 0x89504e47 || got.readUInt32BE(16) != 64 || ![32, 64].includes(got.readUInt32BE(20))) throw Error('skin: 그림이 아님');
+      png = got.toString('base64');
+    }
+    keep({ hash, png, thin: skin.metadata?.model == 'slim' });
+    return this.now?.key != before;
+  }
+}
+
+module.exports = { Skins };
