@@ -1,6 +1,6 @@
 island-pack	1
 name	Tactic Ops
-version	1.6.2
+version	1.6.3
 forge	47.4.32
 server	retros.kro.kr
 file	same	54517503	a5856c3a8fa9b9cbdad9da8ca9e485967d727fcd06240972d578f49efba1600d7948fca5da7f80769e9fb2d99ac13f6b44fdae38dd1b52ca298b7d5e488f36ff	ambientsounds	mods/AmbientSounds_FORGE_v6.4.1_mc1.20.1.jar	https://cdn.modrinth.com/data/fM515JnW/versions/4sj0l48C/AmbientSounds_FORGE_v6.4.1_mc1.20.1.jar
@@ -28,7 +28,7 @@ file	same	454759	9d17a10effd1e20050e50f538be08b3934875690c1663b1330e79e6ffd5ec13
 file	same	517683	7c246b8f42076027ffa1cc5d55f6a21b522ec2cf3a69dbce5836561e265bf3cc97071f51831dfbee9d9f97b7b050fe331bb6198a01793f11be4bbcd0f8222abf	sodium_dynamic_lights	mods/sodium_dynamic_lights-2.0.2+1.20.1-forge.jar	https://cdn.modrinth.com/data/PxQSWIcD/versions/l7RKog7p/sodium_dynamic_lights-2.0.2%2B1.20.1-forge.jar
 file	same	725758	2dc12aba7cf9380a75687507f4fd6b265e65be139db92489f094062d0f9bb09a53f7d5bbb38ba46e8e442c85bdcd51dc9b802b9fa32f2ec5b526b3da3a710e5b	sodium_options_api	mods/sodium_options_api-2.2.0+1.20.1-forge.jar	https://cdn.modrinth.com/data/Es5v4eyq/versions/idcTtQy2/sodium_options_api-2.2.0%2B1.20.1-forge.jar
 file	same	163919	478401e8e5c9aa3dbabdef6bfc5706a882467f08c17c9f85fab38fd26d6eba14454e955b164ce9ed1bf070da3a2d71a91759c5664d259592e4fb8b7a929d266f	tacticalmovement	mods/tacticaloverhaul-movement-2.1.0.jar	files/tacticaloverhaul-movement-2.1.0-478401e8e5c9.jar
-file	same	1768224	5a22dc50fb5368aef91f3829a1d67adad61c3cdbf4baa47cd9028c1f289117ed3987298ea513832013b9dc37a34971173c9e212696a50143537d0b09b22826d5	tacticops	mods/tacticops-1.6.2.jar	files/tacticops-1.6.2-5a22dc50fb53.jar
+file	same	1768660	b6ec80bf2218eb462c38b77a3f5fd1115a4c5d1b6e6372be66534aa59ad8e1d82ef71e8c5d25438fe7596946a5e1d66d85e662d53f35b8ebea955f2b06457609	tacticops	mods/tacticops-1.6.3.jar	files/tacticops-1.6.3-b6ec80bf2218.jar
 file	same	68743903	1b44bcf7a6ffd6d2b4b48c2933ae0c290c5c6f127a7b92d6496f934daf1681cfd4d96b050b7632aa07a283e3aa10dc5f70b0e0f35e1f830f511b9a4643a9d81f	tacz	mods/tacz-forge-1.20.1-1.2.0-hotfix2.jar	https://cdn.modrinth.com/data/SzzJttH8/versions/AZ6eoM0j/tacz-forge-1.20.1-1.2.0-hotfix2.jar
 file	same	4099872	db02ae019ee16e048a52a12c5688e6597e4775e8cf5d0a692bd00e97df4ef21c8e8dcaa3359239b7dc0e007f8e013d9f49166de9b90651454fce9b5fb2b8ea4b	tacztweaks	mods/tacz-tweaks-3.0.0-alpha.12+1.20.1-forge.jar	https://cdn.modrinth.com/data/H8peNuJG/versions/KtVZoKX5/tacz-tweaks-3.0.0-alpha.12%2B1.20.1-forge.jar
 file	same	3866215	a6c0746127571f5ea4fdbe0385e27f80812134e9de8ac83d2ceb9aa7a601b98939935363d44b9afc9d16bd2e0a5708fee7bde76ec60c8230792715c7082ef0f5	tacz_presence	mods/tacz_presence-1.4.jar	https://cdn.modrinth.com/data/OA8dQgG0/versions/P1vPBcPP/tacz_presence-1.4.jar
