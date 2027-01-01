@@ -1,0 +1,69 @@
+// 사람을 그림: 스킨 위에 복장을 입혀 게임의 모델 그대로 세움. 보는 쪽, 밝기, 자세는 tools/skins/view.py와 fitting.py의 것과 같음
+const FIGURE=(()=>{
+const turn=(x=0,y=0,z=0)=>{const[a,b,c,d,e,f]=[Math.cos(x),Math.sin(x),Math.cos(y),Math.sin(y),Math.cos(z),Math.sin(z)];return[[e*c,e*d*b-f*a,e*d*a+f*b],[f*c,f*d*b+e*a,f*d*a-e*b],[-d,c*b,c*a]]},on=(m,v)=>m.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2]),times=(a,b)=>a.map(r=>[0,1,2].map(j=>r[0]*b[0][j]+r[1]*b[1][j]+r[2]*b[2][j]));
+const PIVOT=[[0,0,0],[-5,2,0],[5,2,0],[-1.9,12,0],[1.9,12,0]],POSE=[turn(),turn(.05,0,.06),turn(-.05,0,-.06),turn(),turn()],HEAD=[0,0,0];
+const SHADE=[[.68,.68],[1,.55],[.86,.86]],lit=n=>n.reduce((s,v,i)=>s+v*v*SHADE[i][v>0?1:0],0);
+const WIDE=256,HIGH=128,at=(x,y)=>(y*WIDE*2+x)*4;   // 그림 하나에 모음: 왼쪽 위는 스킨, 그 오른쪽은 복장의 상자
+// 옷이 팔의 폭에 맞는 것이어야 하므로 thin을 함께 봄. 모델의 좌표는 아래가 +y, 앞이 -z
+const body=(thin,POSE)=>{const w=thin?3:4;return[[HEAD,turn(),-4,-8,-4,8,8,8,0,0,32,0,.5],[PIVOT[0],POSE[0],-4,0,-2,8,12,4,16,16,16,32,.25],[PIVOT[1],POSE[1],1-w,-2,-2,w,12,4,40,16,40,32,.25],[PIVOT[2],POSE[2],-1,-2,-2,w,12,4,32,48,48,48,.25],[PIVOT[3],POSE[3],-2,0,-2,4,12,4,0,16,0,32,.25],[PIVOT[4],POSE[4],-2,0,-2,4,12,4,16,48,0,48,.25]]};
+// 상자의 한 면에서 그 점이 그림의 어디인지. f는 상자를 따라 0에서 1까지
+const place=(c,axis,end,[x,y,z])=>{const{w,h,d,u,v}=c;if(c.mirror)x=1-x;if(axis==0)return(end==0)!=c.mirror?[u+(1-z)*d,v+d+y*h]:[u+d+w+z*d,v+d+y*h];if(axis==1)return end?[u+d+w+x*w,v+(1-z)*d]:[u+d+x*w,v+(1-z)*d];return end?[u+2*d+w+(1-x)*w,v+d+y*h]:[u+d+x*w,v+d+y*h]};
+const load=async png=>{const i=new Image;i.src='data:image/png;base64,'+png;await i.decode();const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,0,0);return g.getImageData(0,0,c.width,c.height)};
+const kept={},once=(name,png)=>kept[name]||(kept[name]=load(png));
+// 예전 스킨(64x32)에는 왼쪽 팔과 다리가 없음. 게임처럼 오른쪽을 뒤집어 채움
+function whole(skin){if(skin.height==64)return skin;const out=new ImageData(64,64);out.data.set(skin.data);
+  for(const[x,y,dx,dy]of[[4,16,16,32],[8,16,16,32],[0,20,24,32],[4,20,16,32],[8,20,8,32],[12,20,16,32],[44,16,-8,32],[48,16,-8,32],[40,20,0,32],[44,20,-8,32],[48,20,-16,32],[52,20,-8,32]])for(let j=0;j<(y==16?4:12);j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)out.data[((y+dy+j)*64+x+dx+3-i)*4+k]=skin.data[((y+j)*64+x+i)*4+k];
+  let bare=false;for(let y=0;y<16;y++)for(let x=32;x<64;x++)bare||=skin.data[(y*64+x)*4+3]<128;if(!bare)for(let y=0;y<16;y++)for(let x=32;x<64;x++)out.data[(y*64+x)*4+3]=0;   // 겉을 모르던 때의 스킨은 그 자리가 색으로 차 있음
+  return out}
+function draw(atlas,cubes,W=460,H=760,scale=21,yaw=.4,pitch=.12){const n=2,w=W*n,h=H*n,s=scale*n,deep=new Float32Array(w*h).fill(1e9),dots=new Uint8ClampedArray(w*h*4),cam=times(turn(pitch),turn(0,yaw)),near=new Uint8Array(4);
+  for(const c of cubes){const lo=[c.x-c.grow,c.y-c.grow,c.z-c.grow],hi=[c.x+c.w+c.grow,c.y+c.h+c.grow,c.z+c.d+c.grow],M=times(cam,c.rot),[ox,oy,oz]=on(cam,[c.pivot[0],c.pivot[1]-8,c.pivot[2]]),put=p=>{const[x,y,z]=on(M,p);return[(x+ox)*s+w/2,(y+oy)*s+h/2,z+oz]};
+    for(let axis=0;axis<3;axis++)for(const end of[0,1]){const[a,b]=[0,1,2].filter(i=>i!=axis),corner=(i,j)=>{const p=[];p[axis]=(end?hi:lo)[axis];p[a]=(i?hi:lo)[a];p[b]=(j?hi:lo)[b];return p},O=put(corner(0,0)),A=put(corner(1,0)).map((v,i)=>v-O[i]),B=put(corner(0,1)).map((v,i)=>v-O[i]),det=A[0]*B[1]-A[1]*B[0];if(Math.abs(det)<1e-6)continue;
+      const f=(i,j)=>{const p=[0,0,0];p[a]=i;p[b]=j;return place(c,axis,end,p)},o=f(0,0),ua=f(1,0).map((v,i)=>v-o[i]),ub=f(0,1).map((v,i)=>v-o[i]),light=lit(c.rot.map(r=>r[axis]*(end?1:-1)));
+      const xs=[0,A[0],B[0],A[0]+B[0]],ys=[0,A[1],B[1],A[1]+B[1]],x0=Math.max(0,Math.floor(O[0]+Math.min(...xs))),x1=Math.min(w,Math.ceil(O[0]+Math.max(...xs))+1),y0=Math.max(0,Math.floor(O[1]+Math.min(...ys))),y1=Math.min(h,Math.ceil(O[1]+Math.max(...ys))+1);
+      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const dx=x+.5-O[0],dy=y+.5-O[1];let i=(dx*B[1]-dy*B[0])/det,j=(dy*A[0]-dx*A[1])/det;if(i<0||j<0||i>=1||j>=1)continue;const z=O[2]+i*A[2]+j*B[2],k=y*w+x;if(z>deep[k]-1e-3)continue;
+        i=Math.min(.99999,Math.max(1e-5,i));j=Math.min(.99999,Math.max(1e-5,j));const t=at(Math.floor(o[0]+i*ua[0]+j*ub[0]),Math.floor(o[1]+i*ua[1]+j*ub[1]));if(!(atlas[t+3]>25))continue;deep[k]=z;const q=k*4;dots[q]=atlas[t]*light;dots[q+1]=atlas[t+1]*light;dots[q+2]=atlas[t+2]*light;dots[q+3]=atlas[t+3]}}}
+  // 두 배로 그린 것을 줄여 가장자리를 부드럽게 하고, 둘레의 빈 곳을 잘라 냄
+  const out=new ImageData(W,H);let l=W,r=0,t=H,m=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let R=0,G=0,B=0,S=0;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=((y*n+j)*w+x*n+i)*4,a=dots[q+3];R+=dots[q]*a;G+=dots[q+1]*a;B+=dots[q+2]*a;S+=a}if(!S)continue;const q=(y*W+x)*4;out.data[q]=R/S;out.data[q+1]=G/S;out.data[q+2]=B/S;out.data[q+3]=S/n/n;l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);m=Math.max(m,y+1)}
+  const e=document.createElement('canvas');e.width=Math.max(1,r-l);e.height=Math.max(1,m-t);e.getContext('2d').putImageData(out,-l,-t);return e.toDataURL()}
+// 낙하산을 탄 모습. 천과 줄의 치수, 칸마다의 밝기는 게임의 것과 같음 (client/flight/CanopyView). 어깨에서 잰 칸이고 위가 +y, 앞이 +z
+const HANG=[turn(-.12),turn(-2.86,0,-.16),turn(-2.86,0,.16),turn(.2,0,.05),turn(-.1,0,-.05)],AIR={cells:9,lines:5.3,arc:42*Math.PI/180,along:[1.15,.6,-.4,-1.45],thick:[.34,.5,.36,.02],below:[.06,0,0,.02],puff:.1,side:.3,up:.75,dim:.87,under:.9,mouth:.5,line:[150,154,148],strap:[46,50,42]};
+const BLOCK=17.07,less=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)};
+function wing(cloth,eye){const A=AIR,out=[],put=([x,y,z])=>[x*BLOCK,.1-y*BLOCK,-z*BLOCK],place=(k,over,z)=>{const q=A.arc*(k*2-1);return put([Math.sin(q)*(A.lines+over),Math.cos(q)*(A.lines+over),z])},dim=(c,k)=>c.map(v=>v*k);
+  const sheet=(a,b,c,d,color)=>out.push({p:[a,b,d,c],color}),line=(a,b,half,color)=>{const s=unit(cross(less(b,a),less(eye,a))).map(v=>v*half*BLOCK),m=(p,k)=>p.map((v,i)=>v+s[i]*k);sheet(m(a,-1),m(a,1),m(b,1),m(b,-1),color)};
+  for(let c=0;c<A.cells;c++){const a=c/A.cells,b=(c+1)/A.cells,m=(a+b)/2;
+    for(let i=0;i<3;i++){const{along:z,thick:t,below:u}=A,p=A.puff*Math.min(1,t[i]*3),q=A.puff*Math.min(1,t[i+1]*3),color=cloth(c,i),top=c%2?dim(color,A.dim):color;
+      sheet(place(a,t[i],z[i]),place(m,t[i]+p,z[i]),place(m,t[i+1]+q,z[i+1]),place(a,t[i+1],z[i+1]),top);sheet(place(m,t[i]+p,z[i]),place(b,t[i],z[i]),place(b,t[i+1],z[i+1]),place(m,t[i+1]+q,z[i+1]),top);
+      sheet(place(b,u[i],z[i]),place(a,u[i],z[i]),place(a,u[i+1],z[i+1]),place(b,u[i+1],z[i+1]),dim(color,A.under*(c%2?.94:1)));
+      if(!c||c==A.cells-1){const e=c?1:0;sheet(place(e,t[i],z[i]),place(e,t[i+1],z[i+1]),place(e,u[i+1],z[i+1]),place(e,u[i],z[i]),dim(color,A.dim))}}
+    sheet(place(b,A.thick[0],A.along[0]),place(a,A.thick[0],A.along[0]),place(a,A.below[0],A.along[0]-.05),place(b,A.below[0],A.along[0]-.05),dim(cloth(c,0),A.mouth))}
+  for(let r=0;r<=A.cells;r++){const s=r*2<A.cells?-A.side:A.side;for(const[z,h]of[[.75,.05],[-.85,-.05]])line(place(r/A.cells,0,z),put([s,A.up,h]),.014,A.line)}
+  for(const s of[-A.side,A.side])line(put([s,A.up,0]),put([s*.75,0,0]),.035,A.strap);return out}
+// 멀고 가까움이 있게 그림. faces: 네 점과, 색 또는 그림에서의 자리
+function film(atlas,faces,eye,to,room,W,H){const n=2,w=W*n,h=H*n,f=unit(less(to,eye)),r=unit(cross([0,1,0],f)),d=cross(f,r),deep=new Float32Array(w*h),dots=new Uint8ClampedArray(w*h*4);
+  const see=p=>{const q=less(p,eye),dot=a=>a[0]*q[0]+a[1]*q[1]+a[2]*q[2],z=1/dot(f);return[dot(r)*z,dot(d)*z,z]};
+  // 모두 들어가게 크기와 자리를 맞춤. room: 그림에서 쓸 자리 [왼쪽, 위, 오른쪽, 아래], 0에서 1까지
+  const all=faces.map(o=>o.p.map(see)),ends=e=>{const l=all.flat().map(q=>q[e]);return[Math.min(...l),Math.max(...l)]},[l0,r0]=ends(0),[t0,b0]=ends(1),zoom=Math.min((room[2]-room[0])*w/(r0-l0),(room[3]-room[1])*h/(b0-t0)),mx=(room[0]+room[2])/2*w-(l0+r0)/2*zoom,my=(room[1]+room[3])/2*h-(t0+b0)/2*zoom;
+  faces.forEach(({uv,color,light=1},which)=>{const q=all[which].map(([x,y,z])=>[x*zoom+mx,y*zoom+my,z]);for(const[a,b,c]of[[0,1,2],[1,3,2]]){const A=q[a],B=q[b],C=q[c],area=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(area)<1e-6)continue;
+    const x0=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),x1=Math.min(w,Math.ceil(Math.max(A[0],B[0],C[0]))),y0=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),y1=Math.min(h,Math.ceil(Math.max(A[1],B[1],C[1])));
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const X=x+.5,Y=y+.5,i=((X-A[0])*(C[1]-A[1])-(Y-A[1])*(C[0]-A[0]))/area,j=((B[0]-A[0])*(Y-A[1])-(B[1]-A[1])*(X-A[0]))/area;if(i<0||j<0||i+j>1)continue;const z=A[2]+i*(B[2]-A[2])+j*(C[2]-A[2]),k=y*w+x;if(z<=deep[k]*1.00002)continue;
+      let o=color,s=0;if(uv){const u=e=>((1-i-j)*uv[a][e]*A[2]+i*uv[b][e]*B[2]+j*uv[c][e]*C[2])/z,t=at(Math.floor(u(0)),Math.floor(u(1)));if(!(atlas[t+3]>25))continue;o=atlas;s=t}
+      deep[k]=z;const g=k*4;dots[g]=o[s]*light;dots[g+1]=o[s+1]*light;dots[g+2]=o[s+2]*light;dots[g+3]=255}}});
+  const e=document.createElement('canvas'),g=e.getContext('2d'),out=new ImageData(W,H);e.width=W;e.height=H;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let R=0,G=0,B=0,S=0;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=((y*n+j)*w+x*n+i)*4;if(dots[q+3]){R+=dots[q];G+=dots[q+1];B+=dots[q+2];S++}}if(S){const q=(y*W+x)*4;out.data[q]=R/S;out.data[q+1]=G/S;out.data[q+2]=B/S;out.data[q+3]=255*S/n/n}}
+  g.putImageData(out,0,0);return e.toDataURL()}
+const sides=c=>{const lo=[c.x-c.grow,c.y-c.grow,c.z-c.grow],hi=[c.x+c.w+c.grow,c.y+c.h+c.grow,c.z+c.d+c.grow],out=[];for(let axis=0;axis<3;axis++)for(const end of[0,1]){const[a,b]=[0,1,2].filter(i=>i!=axis),all=[[0,0],[1,0],[0,1],[1,1]],near=v=>v?.99999:1e-5;
+  out.push({p:all.map(([i,j])=>{const p=[];p[axis]=(end?hi:lo)[axis];p[a]=(i?hi:lo)[a];p[b]=(j?hi:lo)[b];return on(c.rot,p).map((v,k)=>v+c.pivot[k])}),uv:all.map(([i,j])=>{const p=[0,0,0];p[a]=near(i);p[b]=near(j);return place(c,axis,end,p)}),light:lit(c.rot.map(r=>r[axis]*(end?1:-1)))})}return out};
+/** cloth(칸, 줄): 천의 그 자리의 색 [빨강, 초록, 파랑]. 크기가 정해진 그림을 돌려줌 */
+async function glide(skin,look,cloth,W,H){const{atlas,cubes}=await dress(skin,look,HANG),{eye,to,room}=FIGURE.view;return film(atlas,[...cubes.flatMap(sides),...wing(cloth,eye)],eye,to,room,W,H)}
+/** skin: 그 사람의 것. {key, png(base64), thin}. look: combat_black 같은 이름, 빈 글이면 복장 없이. 그림의 data 주소를 돌려줌 */
+async function make(skin,look){const{atlas,cubes}=await dress(skin,look,POSE);return draw(atlas,cubes)}
+async function dress(skin,look,POSE){const own=whole(await once('skin '+skin.key,skin.png)),atlas=new Uint8ClampedArray(WIDE*2*HIGH*4),put=(im,x0,over=true)=>{for(let y=0;y<Math.min(HIGH,im.height);y++)for(let x=0;x<im.width;x++){const s=(y*im.width+x)*4,t=at(x+x0,y),a=im.data[s+3]/255;if(!a)continue;for(let k=0;k<3;k++)atlas[t+k]=over?im.data[s+k]*a+atlas[t+k]*(1-a):im.data[s+k];atlas[t+3]=Math.max(atlas[t+3],im.data[s+3])}};
+  put(own,0,false);
+  // 게임처럼 안쪽은 비치지 않게 하고, 복장을 입으면 스킨의 겉은 머리의 것만 남김 (client/outfit/Dress)
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){const t=at(x,y)+3,outer=y<16?x>31:y>31&&!(y>47&&x>15&&x<48);if(!outer)atlas[t]=255;else if(look&&y>15)atlas[t]=0}
+  const cubes=body(skin.thin,POSE).flatMap(([pivot,rot,x,y,z,w,h,d,u,v,u2,v2,grow])=>[{pivot,rot,x,y,z,w,h,d,u,v,grow:0,mirror:false},{pivot,rot,x,y,z,w,h,d,u:u2,v:v2,grow,mirror:false}]);
+  if(look){const[name,color]=look.split('_'),right=CLOTHES.colors[name].indexOf(color)*CLOTHES.step;put(await once((skin.thin?'thin ':'wide ')+look,CLOTHES[skin.thin?'thin':'wide'][look]),0);put(await once('parts',CLOTHES.parts),64);for(const[limb,x,y,z,w,h,d,grow,mirror,u,v]of CLOTHES.boxes[name])cubes.push({pivot:PIVOT[limb],rot:POSE[limb],x,y,z,w,h,d,grow,mirror:!!mirror,u:64+right+u,v})}
+  return{atlas,cubes}}
+return{make,glide,view:{eye:[14,50,-44],to:[0,-30,0],room:[.04,.16,.96,.95]}};
+})();

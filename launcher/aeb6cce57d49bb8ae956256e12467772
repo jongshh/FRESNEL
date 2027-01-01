@@ -1,0 +1,42 @@
+{
+ "java": "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json",
+ "forge": "https://maven.minecraftforge.net/net/minecraftforge/forge/",
+ "versions": "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+ "assets": "https://resources.download.minecraft.net/",
+ "launcher": "https://raw.githubusercontent.com/jongshh/Fresnel-Launcher/main/launcher.txt",
+ "key": "https://github.com/settings/personal-access-tokens/new?name=FRESNEL-Server&description=Server+updates&target_name=jongshh&expires_in=365&contents=read",
+ "skins": {
+  "names": "https://api.mojang.com/users/profiles/minecraft/",
+  "profiles": "https://sessionserver.mojang.com/session/minecraft/profile/",
+  "textures": "https://textures.minecraft.net/texture/"
+ },
+ "microsoft": {
+  "id": "d038de4f-6972-4157-be5e-b02c8a1d500c",
+  "login": "https://login.microsoftonline.com/consumers/oauth2/v2.0/",
+  "xbox": "https://user.auth.xboxlive.com/user/authenticate",
+  "xsts": "https://xsts.auth.xboxlive.com/xsts/authorize",
+  "game": "https://api.minecraftservices.com/"
+ },
+ "games": {
+  "island": {
+   "name": "Escape from Island",
+   "minecraft": "1.20.1",
+   "config": "config/efisland-client.toml",
+   "mod": "efisland",
+   "list": "https://raw.githubusercontent.com/jongshh/Fresnel-Launcher/main/pack.txt",
+   "server": "retros.kro.kr",
+   "host": "https://api.github.com/repos/jongshh/FRESNEL-Server/contents/island/pack.txt",
+   "secret": true
+  },
+  "tactic": {
+   "name": "Tactic Ops",
+   "minecraft": "1.20.1",
+   "config": "config/tacticops-client.toml",
+   "mod": "tacticops",
+   "list": "https://raw.githubusercontent.com/jongshh/Fresnel-Launcher/main/tactic/pack.txt",
+   "server": "retros.kro.kr",
+   "host": "https://api.github.com/repos/jongshh/FRESNEL-Server/contents/tactic/pack.txt",
+   "secret": true
+  }
+ }
+}
