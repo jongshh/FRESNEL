@@ -10,6 +10,62 @@
   "profiles": "https://sessionserver.mojang.com/session/minecraft/profile/",
   "textures": "https://textures.minecraft.net/texture/"
  },
+ "graphics": {
+  "presets": [
+   {
+    "mem": 6,
+    "see": 8,
+    "act": 6,
+    "far": 64,
+    "shader": false
+   },
+   {
+    "mem": 8,
+    "see": 10,
+    "act": 8,
+    "far": 128,
+    "shader": false
+   },
+   {
+    "mem": 10,
+    "see": 12,
+    "act": 8,
+    "far": 128,
+    "shader": true
+   }
+  ],
+  "first": [
+   {
+    "ram": 15,
+    "gfx": 1,
+    "mem": 8
+   },
+   {
+    "ram": 11,
+    "gfx": 0,
+    "mem": 6
+   },
+   {
+    "ram": 0,
+    "gfx": 0,
+    "mem": 4
+   }
+  ],
+  "laptop": 0,
+  "spare": 4,
+  "desktop": [
+   1,
+   3,
+   4,
+   5,
+   7
+  ],
+  "shader": {
+   "file": "ComplementaryReimagined_r5.4.zip",
+   "url": "https://cdn.modrinth.com/data/HVnmMxH1/versions/b45ALGLG/ComplementaryReimagined_r5.4.zip",
+   "sha512": "5680bdbf7eb54adc4c00be2d20e3c384cff8031fd7c877653fb84d2f55108b23e45085be0fcd7ad5ee11bcff0679b2e3122f1c03e78d4d5d9fffaf53ca3bb934"
+  }
+ },
  "microsoft": {
   "id": "d038de4f-6972-4157-be5e-b02c8a1d500c",
   "login": "https://login.microsoftonline.com/consumers/oauth2/v2.0/",
@@ -22,6 +78,11 @@
    "name": "Escape from Island",
    "minecraft": "1.20.1",
    "config": "config/efisland-client.toml",
+   "graphics": [
+    "low",
+    "normal",
+    "high"
+   ],
    "mod": "efisland",
    "list": "https://raw.githubusercontent.com/jongshh/Fresnel-Launcher/main/pack.txt",
    "server": "retros.kro.kr",
@@ -35,7 +96,8 @@
    "mod": "tacticops",
    "list": "https://raw.githubusercontent.com/jongshh/Fresnel-Launcher/main/tactic/pack.txt",
    "server": "retros.kro.kr",
-   "host": "https://raw.githubusercontent.com/jongshh/Fresnel-Launcher/main/tactic/server.txt"
+   "host": "https://api.github.com/repos/jongshh/FRESNEL-Server/contents/tactic/pack.txt",
+   "secret": true
   }
  }
 }

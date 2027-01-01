@@ -1,0 +1,57 @@
+// 이 PC가 노트북인지 보고, Windows의 그래픽 설정(설정 → 시스템 → 디스플레이 → 그래픽)에 게임의 Java를 적는다.
+// 한 줄에 여러 항목이 이어져 있다: SwapEffectUpgradeEnable=1;GpuPreference=2; 우리는 GpuPreference 하나만 더하고 뺀다
+const fs = require('fs'), path = require('path'), { execFile } = require('child_process');
+
+const KEY = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences', OURS = 'GpuPreference', FAST = OURS + '=2';
+const ASK = `$ErrorActionPreference='Stop'; "$(@(Get-CimInstance Win32_Battery).Count) $((Get-CimInstance Win32_ComputerSystem).PCSystemType) $(@(Get-CimInstance Win32_VideoController | Where-Object PNPDeviceID -like 'PCI\\*').Count)"`;
+
+const call = (env, exe, args, ms) => new Promise((yes, no) => execFile(path.join(env.SystemRoot || 'C:/Windows', 'System32', exe), args, { windowsHide: true, timeout: ms }, (e, out) => e ? no(e) : yes(out)));
+
+/** Windows에 실제로 묻고 적는 것. 시험할 때는 paper로 바꿔 끼운다. */
+const windows = (env, run = call) => ({
+  /** 배터리의 수, PC의 종류, 그래픽 카드의 수. 가상 카드는 세지 않는다. */
+  ask: () => run(env, 'WindowsPowerShell/v1.0/powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ASK], 15000),
+  /** 적힌 값. 없으면 ''. reg.exe는 값이 없을 때 1로 끝난다. */
+  async read(exe) {
+    let out;
+    try { out = await run(env, 'reg.exe', ['query', KEY, '/v', exe], 5000); } catch (e) { if (e.code === 1) return ''; throw e; }
+    const found = /\sREG_SZ[ \t]*(.*?)\s*$/m.exec(out);
+    if (!found) throw Error('읽을 수 없는 값');
+    return found[1];
+  },
+  write: (exe, text) => run(env, 'reg.exe', ['add', KEY, '/v', exe, '/t', 'REG_SZ', '/d', text, '/f'], 5000),
+  remove: exe => run(env, 'reg.exe', ['delete', KEY, '/v', exe, '/f'], 5000),
+});
+
+/** 시험할 때 Windows 대신 쓰는 파일: {ask: '1 2 2', values: {경로: 값}} */
+const paper = file => {
+  const all = () => JSON.parse(fs.readFileSync(file, 'utf8')), put = change => { const now = all(); change(now.values); fs.writeFileSync(file, JSON.stringify(now)); };
+  return { ask: async () => all().ask, read: async exe => all().values[exe] || '', write: async (exe, text) => put(v => v[exe] = text), remove: async exe => put(v => delete v[exe]) };
+};
+
+/** {laptop, hybrid}. 알 수 없으면 null. 책상용 PC에 단 보조 전원도 배터리로 보이므로, PC의 종류도 본다. */
+async function look(reg, { desktop }) {
+  const found = /^(\d+) (\d+) (\d+)$/.exec(String(await reg.ask()).trim());
+  if (!found) return null;
+  const [battery, kind, cards] = found.slice(1).map(Number), laptop = battery > 0 && !desktop.includes(kind);
+  return { laptop, hybrid: laptop && cards > 1 };
+}
+
+const split = text => text.split(';').map(s => s.trim()).filter(Boolean), join = list => list.map(s => s + ';').join('');
+
+/** 더했으면 true. 플레이어나 다른 프로그램이 이미 고른 것이 있으면 무엇이든 그대로 둔다. */
+async function mark(reg, exe) {
+  const list = split(await reg.read(exe));
+  if (list.some(s => s.startsWith(OURS + '='))) return false;
+  await reg.write(exe, join([...list, FAST]));
+  return true;
+}
+
+/** 우리가 더한 것만 뺀다. 그 뒤에 플레이어가 다른 값으로 바꿨으면 그대로 둔다. */
+async function unmark(reg, exe) {
+  const list = split(await reg.read(exe)), rest = list.filter(s => s != FAST);
+  if (rest.length == list.length) return;
+  await (rest.length ? reg.write(exe, join(rest)) : reg.remove(exe));
+}
+
+module.exports = { windows, paper, look, mark, unmark };

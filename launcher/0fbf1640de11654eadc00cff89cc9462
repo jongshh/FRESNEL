@@ -1,0 +1,68 @@
+// 업데이트 프로그램과 Forge 설치에 쓸 Java 17 이상. 이미 있는 것을 찾고, 없을 때만 Mojang이 게임에 쓰는 것을 받는다
+const fs = require('fs'), path = require('path'), { execFile } = require('child_process');
+const { Problem, json, download, each } = require('./tools');
+
+const inside = dir => { try { return fs.readdirSync(dir).map(name => path.join(dir, name)); } catch { return []; } };
+
+/** 우리가 받아 둔 것. 다른 프로그램은 쓰지 않는다. */
+const own = home => path.join(home, 'runtime/bin/java.exe');
+
+function places(home, env = process.env) {
+  const local = env.LOCALAPPDATA || '', files = env.ProgramFiles || 'C:/Program Files', old = env['ProgramFiles(x86)'] || 'C:/Program Files (x86)';
+  const official = [path.join(local, 'Packages/Microsoft.4297127D64EC6_8wekyb3d8bbwe/LocalCache/Local/runtime'), path.join(old, 'Minecraft Launcher/runtime'), path.join(env.APPDATA || '', '.minecraft/runtime')];
+  return [
+    path.join(home, 'runtime'),
+    ...official.flatMap(dir => ['java-runtime-gamma', 'java-runtime-delta', 'java-runtime-epsilon'].map(kind => path.join(dir, kind, 'windows-x64', kind))),
+    ...env.JAVA_HOME ? [env.JAVA_HOME] : [],
+    ...['Java', 'Eclipse Adoptium', 'Microsoft', 'Zulu', 'BellSoft'].flatMap(maker => inside(path.join(files, maker))),
+  ].map(dir => path.join(dir, 'bin/java.exe'));
+}
+
+/** 이름만 보고 믿지 않고, 실제로 켜서 64비트이고 17 이상인지 본다. 게임을 바로 켤 때(game)는 꼭 17이어야 한다. */
+const good = (java, game) => new Promise(yes => execFile(java, ['-XshowSettings:properties', '-version'], { windowsHide: true, timeout: 15000 }, (e, out, err) => {
+  const said = String(err) + out, version = +(/java\.specification\.version = (\d+)/.exec(said)?.[1] || 0);
+  yes(!e && (game ? version == 17 : version >= 17) && /sun\.arch\.data\.model = 64/.test(said));
+}));
+
+/** alone이면 우리 것만 찾는다. */
+async function find(home, env, game, alone) {
+  for (const java of alone ? [own(home)] : places(home, env)) if (fs.existsSync(java) && await good(java, game)) return java;
+  return '';
+}
+
+/** 받을 것의 목록과 크기. 받기 전에 전체 양을 알기 위해 따로 둔다. */
+async function plan(address, signal) {
+  const kinds = (await json(address, { signal }))['windows-x64'], one = kinds?.['java-runtime-gamma']?.[0];
+  if (!one) throw new Problem('java', '목록에 Java 17이 없음');
+  const files = Object.entries((await json(one.manifest.url, { signal })).files).filter(([, f]) => f.type == 'file')
+    .map(([name, f]) => ({ name, ...f.downloads.raw }));
+  return { files, bytes: files.reduce((sum, f) => sum + f.size, 0) };
+}
+
+/** 공식 Launcher가 같은 것을 받아 두었으면 베껴 와서 받는 양을 줄인다. 내용이 맞는지는 download가 본다. */
+async function borrow(files, to, env) {
+  const from = places('', env).slice(1).map(java => path.join(java, '../..')).find(dir => path.basename(dir) == 'java-runtime-gamma' && fs.existsSync(path.join(dir, 'bin/java.exe')));
+  if (from) await each(files, 8, async f => {
+    const old = path.join(from, f.name), next = path.join(to, f.name);
+    try {
+      if (fs.existsSync(next) || fs.statSync(old).size != f.size) return;
+      fs.mkdirSync(path.dirname(next), { recursive: true });
+      await fs.promises.copyFile(old, next);
+    } catch { /* 베끼지 못한 것은 받는다 */ }
+  });
+}
+
+async function install(home, plan, { signal, on, env } = {}) {
+  const to = path.join(home, 'runtime');
+  for (const f of plan.files) if (path.relative(to, path.join(to, f.name)).startsWith('..') || path.isAbsolute(f.name)) throw new Problem('java', '쓸 수 없는 자리 ' + f.name);
+  // java.exe가 맨 마지막이다. 받다가 만 것을 다 받은 것으로 알지 않게 한다
+  const last = plan.files.filter(f => /java\.exe$/.test(f.name)), rest = plan.files.filter(f => !last.includes(f));
+  if (env) await borrow(rest, to, env);
+  await each(rest, 8, f => download(f.url, path.join(to, f.name), { sha1: f.sha1 }, { signal, on }));
+  await each(last, 1, f => download(f.url, path.join(to, f.name), { sha1: f.sha1 }, { signal, on }));
+  const java = path.join(to, 'bin/java.exe');
+  if (!await good(java)) throw new Problem('java', '받은 Java가 켜지지 않음');
+  return java;
+}
+
+module.exports = { places, own, find, good, plan, install };
