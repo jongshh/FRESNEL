@@ -1,0 +1,30 @@
+// 업데이트 내용. 게임의 목록(pack.txt) 옆에 있는 news.txt를 읽고, 받은 그대로 이 PC에 남긴다. 형식은 docs/launcher/games.md
+const path = require('path');
+const { Problem, text, read, write } = require('./tools');
+const MOST = 200_000;   // 이보다 길면 우리가 쓴 글이 아니다
+
+/** [[버전, 글], ...] 새것이 앞이다. 글에 무엇이 들었든 글자로만 쓴다. */
+function parse(raw) {
+  const out = [];
+  let end = -1;
+  for (const line of raw.length > MOST ? [] : raw.split('\n')) {
+    const p = line.split('\t');
+    if (p[0] == 'note') out.push([p[1], p[2]]);
+    else if (p[0] == 'end') end = +p[1];
+  }
+  if (!raw.startsWith('fresnel-news\t1\n') || end != out.length || !out.every(([version, said]) => version && said)) throw new Problem('list', '업데이트 내용이 온전하지 않음');
+  return out;
+}
+
+const file = (home, key) => path.join(home, 'news', key + '.txt');
+
+/** 마지막으로 받은 것. 받은 적이 없거나 망가졌으면 null이고, 화면은 런처에 든 글을 보인다. */
+function kept(home, key) { try { return parse(read(file(home, key))); } catch { return null; } }
+
+async function fetch(home, key, url) {
+  const raw = await text(url), out = parse(raw);
+  if (raw != read(file(home, key))) write(file(home, key), raw);
+  return out;
+}
+
+module.exports = { parse, kept, fetch };
