@@ -39,6 +39,5 @@
 | [Third Person Shooting: Zero](https://www.curseforge.com/projects/969378) | ChloePrime | MIT |
 | [throwable_thing_v1.4.0](https://edge.forgecdn.net/files/6519/751/throwable_thing_v1.4.0-1.1.5.zip) | 공식 페이지 참고 | 공식 페이지 참고 |
 | [Timeless & Classics Guns: Zero](https://modrinth.com/project/SzzJttH8) | Serene Wave Studio / Timeless Squad | GPL3 / CC BY-NC-ND 4.0 |
-| [Xaero's Minimap](https://modrinth.com/project/JkSi2Fzx) | xaero96 | All Rights Reserved |
 | [YetAnotherConfigLib](https://modrinth.com/project/1eAoo2KR) | isXander | LGPL-3.0-or-later |
 | [Zarith](https://www.curseforge.com/projects/1720181) | raiiiden | CUSTOM |
