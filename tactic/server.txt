@@ -1,13 +1,13 @@
 island-pack	1
 name	Tactic Ops
-version	1.8.0
+version	1.9.0
 forge	47.4.32
 file	same	368384	23962b5f9474efa340bd70efbef3d86f6cdbcb1d6efaf5ee46ba005604f524811655aedf768b508c962bb04216a5debbc276c2014a3f7c656577f6f3ee20e22a	fresnel_movement	mods/fresnel-movement-3.4.0.jar	files/fresnel-movement-3.4.0-23962b5f9474.jar
-file	same	2068894	90d1bbb828c27d5213b9eaa434e2c384c4ab7290e456533e882dc11e758c811dfc53ed094c576138663ed8b6788d622eeb1e3b42dad770503fc9aac9575b7544	fresnel_core	mods/fresnel_core-0.3.8.jar	files/fresnel_core-0.3.8-90d1bbb828c2.jar
+file	same	2080023	87326da173a8b497164936c7e8084b404e7a8e3dff65dc916a82b90ed9279ea13c60698128c21fb12149131297c99d370c4ceb19e8e536c6cd7e4eac170cf9a3	fresnel_core	mods/fresnel_core-0.3.9.jar	files/fresnel_core-0.3.9-87326da173a8.jar
 file	same	1012372	92f6c2f26ddc777a7e93b90e8e4996de9016f099f33df94b7aa6d363e208f86d7a771ccbf55c583f956af43f2d7edd5f066c16cce638b8abbbd9cbe844e757d2	fresnel_features	mods/fresnel_features-0.5.1.jar	files/fresnel_features-0.5.1-92f6c2f26ddc.jar
 file	same	12362334	30f00a5b275f791eb556b78b2950cfc5e1133b214aacdb26c001e594d1e66e633d99a3bd234282d82a8547329388e2a8a7d36b350baf58276d481c0f46e7e294	fresnel_furniture	mods/fresnel_furniture-0.5.0.jar	files/fresnel_furniture-0.5.0-30f00a5b275f.jar
 file	same	1452348	4bb30e0ab55451ce5bc7d861b9a06444a092ef47a4c1263f681f9b8060390f70363011a005c2884008e59c36a5900fc6b74ede4d5db6a5bfeb4c9333f5f08459	ragdollified	mods/ragdollified-forge-1.20.1-1.2.2.jar	https://edge.forgecdn.net/files/9437/444/ragdollified-forge-1.20.1-1.2.2.jar
-file	same	1839739	0184dfd01343f7cb6dc8a5fb64443932f6ac452bb1311858b53b595baf9103f15776cb8f05b628e4cb1ebd15e95ea011fef6ff0746aebcc38d2bc51329a95de5	tacticops	mods/tacticops-1.8.0.jar	files/tacticops-1.8.0-0184dfd01343.jar
+file	same	1846902	4bf61e3be3d44db033f018c11e889db6d9b0bb005639f958d844e3920656d053c0b4a1dd9916cf56940ba2e6b8a0aea6d560f2790e71f51a179bc0d47b4527f7	tacticops	mods/tacticops-1.9.0.jar	files/tacticops-1.9.0-4bf61e3be3d4.jar
 file	same	224818	543c7e7045845d61792e3fd757cf8b2ae991948366da0c90e89a3249173da9bf57bb21af1094db8d1bebd3df4a83d74b9d90cec605e4e9d2a0c7765a44f82714	taczadditions	mods/taczadditions-forge-1.20.1-1.3.7-hotfix2.jar	https://edge.forgecdn.net/files/9499/690/taczadditions-forge-1.20.1-1.3.7-hotfix2.jar
 file	same	3375844	73ddcc1c233335d785eb51cd23d9824086a0233553a40f7295ed8629a5cfef6adf55adfa913b7dfb6d3ef4c2c110aa8722c805039f6f6f97f9095e923413f5cf	takedown	mods/takedown-forge-1.20.1-0.40.2.jar	files/takedown-forge-1.20.1-0.40.2-73ddcc1c2333.jar
 file	same	4941883	a4559a194b00bb9847341af7a3586bf0d14a2e273160eb954d5ca88cea8a87bcb1459a2934efd0eae9f3ee73cac97eebf23e8a61bf4becb3a7011ff2c12cdc47	voicechat	mods/voicechat-forge-1.20.1-2.6.28.jar	https://cdn.modrinth.com/data/9eGKb6K1/versions/mAMFHnLd/voicechat-forge-1.20.1-2.6.28.jar
