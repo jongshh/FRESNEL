@@ -67,7 +67,6 @@
 | [Immersive Ballistic](https://modrinth.com/project/1UlR7p7y) | Alfr3XD | All Rights Reserved |
 | [Kiwi Library](https://modrinth.com/project/ufdDoWPd) | Snownee | MIT |
 | [kotlinforforge](https://www.curseforge.com/projects/351264) | 공식 페이지 참고 | 공식 페이지 참고 |
-| [Legendary Survival Overhaul](https://www.curseforge.com/projects/840254) | Sfiomn | GNU General Public License v3.1 |
 | [LesRaisins Tactical Equipments](https://modrinth.com/project/AiwNM9O0) | LesRaisins Studio | GNU GPL 3.0 |
 | [Modern Mayhem](https://www.curseforge.com/projects/1328893) | TKG112, Foky, CookieG | All Rights Reserved |
 | [ModernFix](https://www.curseforge.com/projects/790626) | embeddedt | GNU LGPL 3.0 |
@@ -85,7 +84,6 @@
 | [Presence Footsteps (Forge)](https://www.curseforge.com/projects/433068) | Hurricaaane, Sollace, Paint_Ninja | MIT |
 | [Ragdollified](https://www.curseforge.com/projects/1417732) | raiiiden | CUSTOM |
 | [Ragdollified Player Corpse](https://www.curseforge.com/projects/1663157) | raiiiden | ARR |
-| [Ragdollified Player Revive](https://www.curseforge.com/projects/1649315) | raiiiden | ARR |
 | [Shoulder Surfing Reloaded](https://www.curseforge.com/projects/243190) | Exopandora | MIT |
 | [Simple Voice Chat](https://www.curseforge.com/projects/416089) | Max Henkel | All rights reserved |
 | [Sound Physics Remastered](https://www.curseforge.com/projects/535489) | Sonic Ether, vlad2305m, Max Henkel, Saint | GPL |

@@ -1,6 +1,6 @@
 # 이용 약관
 
-2026-12-31 · Escape from Island
+2027-01-02 · Escape from Island
 
 ## 1. 적용 대상
 
@@ -9,7 +9,9 @@
 | 저작물 | 제작자 |
 |---|---|
 | Escape from Island (모드) | Jongsh |
-| Tactical Overhaul Movement (모드) | Jongsh |
+| Fresnel Movement (모드) | Jongsh |
+| Fresnel Vitals (모드) | Jongsh |
+| Fresnel Core (모드) | Jongsh |
 | Takedown (모드) | Cinnamon0703 |
 | 업데이트 프로그램 (`pack-update.jar`) | Jongsh |
 | FRESNEL (런처) | Jongsh |
@@ -69,7 +71,7 @@ Minecraft를 정식으로 보유해야 하며 [Minecraft 최종 사용자 라이
 
 ## Summary in English
 
-Copyright (c) 2026 Jongsh (Escape from Island, Tactical Overhaul Movement, pack-update, FRESNEL). Copyright (c) 2026 Cinnamon0703 (Takedown). All rights reserved. Tactic Ops, Copyright (c) 2026 Jongsh, is licensed separately under CC BY-NC-ND 4.0.
+Copyright (c) 2026 Jongsh (Escape from Island, Fresnel Movement, Fresnel Vitals, Fresnel Core, pack-update, FRESNEL). Copyright (c) 2026 Cinnamon0703 (Takedown). All rights reserved. Tactic Ops, Copyright (c) 2026 Jongsh, is licensed separately under CC BY-NC-ND 4.0.
 
 You may install and play, make and publish videos, streams and screenshots (including monetized ones), and keep personal backups. Running a server needs the creators' permission. Do not re-upload, sell, bundle, distribute modified versions, or reuse the art, models, sounds, music, film or characters elsewhere. Provided as is, without warranty. Works of others keep their own licenses, see [NOTICE.md](NOTICE.md). The Korean text above is the binding one.
 
