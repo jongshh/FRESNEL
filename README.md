@@ -4,12 +4,14 @@ LIGHTHOUSE의 단말기 FRESNEL과 Minecraft 모드팩 Escape from Island의 배
 
 Escape from Island: Minecraft 1.20.1, Forge 47.4.32
 
+정식 배포 전입니다. 사용하려면 제작자에게 먼저 문의해야 하며, 다운로드는 공식 위치(현재 제작자의 디스코드)에서만 허용합니다. 자세한 내용은 [이용 약관](LICENSE.md)에 있습니다.
+
 ## 설치
 
 | 경우 | 방법 |
 |---|---|
 | 런처 사용 (권장) | 전달받은 `FRESNEL.exe`를 실행하고 Microsoft 계정으로 로그인. Minecraft: Java Edition 보유 필요 |
-| 모드팩이 이미 있음 | [pack-update.jar](pack-update.jar)를 받아 게임 폴더의 `mods`에 넣기. 설정은 그대로 유지 |
+| 모드팩이 이미 있음 | 전달받은 `pack-update.jar`를 게임 폴더의 `mods`에 넣기. 설정은 그대로 유지 |
 | CurseForge 앱, PrismLauncher에 처음 설치 | 전달받은 `Escape from Island (auto).zip`을 CurseForge 앱이나 PrismLauncher로 가져오기. CurseForge 앱에서는 **All Files** 선택 |
 
 이후에는 런처나 게임을 켤 때 자동으로 업데이트됩니다.
